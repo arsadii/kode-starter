@@ -1,6 +1,6 @@
 {
   "name": "create-kode",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "Scaffold a Kode starter: Next.js + Payload + Clerk, with prompts and sane defaults.",
   "type": "module",
   "bin": { "create-kode": "./bin/create-kode.js" },
