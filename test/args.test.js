@@ -6,7 +6,7 @@ test("defaults", () => {
   const { flags, positionals } = parseCliArgs(["my-app"])
   assert.deepEqual(positionals, ["my-app"])
   assert.equal(flags.install, true)
-  assert.equal(flags.docker, true)
+  assert.equal(flags.docker, false)
   assert.equal(flags.git, true)
   assert.equal(flags.yes, false)
 })
@@ -16,6 +16,12 @@ test("--no- flags disable steps", () => {
   assert.equal(flags.install, false)
   assert.equal(flags.docker, false)
   assert.equal(flags.git, false)
+})
+
+test("docker is opt-in", () => {
+  assert.equal(parseCliArgs(["--docker"]).flags.docker, true)
+  assert.equal(parseCliArgs(["--docker=false"]).flags.docker, false)
+  assert.equal(parseCliArgs(["--no-docker"]).flags.docker, false)
 })
 
 test("--flag=false is accepted", () => {

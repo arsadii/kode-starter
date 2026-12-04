@@ -12,7 +12,8 @@ export const HELP = [
   "  -y, --yes             Accept every default; no prompts",
   "  -f, --force           Replace the target directory if it is not empty",
   "      --no-install      Skip dependency installation",
-  "      --no-docker       Skip docker compose up",
+  "      --docker          Start Postgres with docker compose",
+  "      --no-docker       No-op; docker is off by default (kept for compatibility)",
   "      --no-git          Skip git init and the initial commit",
   "  -l, --list            List available templates",
   "  -v, --version         Print the version",
@@ -37,7 +38,7 @@ export function parseCliArgs(argv) {
     help: false,
     version: false,
     install: true,
-    docker: true,
+    docker: false,
     git: true,
   }
   const positionals = []
