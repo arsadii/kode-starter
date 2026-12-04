@@ -83,7 +83,7 @@ async function ensureEnvIgnored(target) {
 
 async function fetchTemplate({ entry, flags, target }) {
   const spinner = p.spinner()
-  let source = flags.from ? path.resolve(flags.from) : "gh:" + entry.repo + "#" + (flags.ref || entry.ref)
+  const source = flags.from ? path.resolve(flags.from) : "gh:" + entry.repo + "#" + (flags.ref || entry.ref)
 
   spinner.start(flags.from ? "Copying " + pc.dim(source) : "Fetching " + pc.dim(source))
   try {
@@ -95,20 +95,8 @@ async function fetchTemplate({ entry, flags, target }) {
     spinner.stop("Fetched " + pc.dim(source))
     return source
   } catch (err) {
-    if (flags.from || flags.ref || !entry.fallbackRef) {
-      spinner.stop(pc.red("Fetch failed"))
-      throw err
-    }
-    const fallback = "gh:" + entry.repo + "#" + entry.fallbackRef
-    spinner.message("Tag not found. Falling back to " + pc.dim(fallback))
-    try {
-      await downloadTemplate(fallback, { dir: target, force: true })
-      spinner.stop("Fetched " + pc.dim(fallback))
-      return fallback
-    } catch (retryErr) {
-      spinner.stop(pc.red("Fetch failed"))
-      throw retryErr
-    }
+    spinner.stop(pc.red("Fetch failed"))
+    throw err
   }
 }
 
@@ -195,6 +183,10 @@ export async function scaffold({ entry, dir, flags, interactive }) {
   }
 
   await fs.writeFile(path.join(target, ".env"), formatEnvFile(envEntries), { mode: 0o600 })
+
+  // starter.json is scaffolding metadata, not part of the generated app. It is
+  // removed before install and git init so it never lands in the first commit.
+  await fs.rm(path.join(target, "starter.json"), { force: true })
 
   const spinner = p.spinner()
   const pm = detectPackageManager(pkg, process.env.npm_config_user_agent)

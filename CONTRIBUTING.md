@@ -39,12 +39,11 @@ pnpm run check
   "id": "next-payload",
   "name": "Next.js + Payload + Clerk",
   "repo": "arsadii/starter-next-payload",
-  "ref": "v0.1.0",
-  "fallbackRef": "main"
+  "ref": "v0.1.0"
 }
 ```
 
-`fallbackRef` is only consulted when `ref` is missing, and prints a warning. It exists so a template can be registered before its first tag. Remove it once the tag is pushed, so a missing tag fails loudly instead of silently shipping `main`.
+`ref` must exist on the template repo. A missing tag fails the fetch loudly instead of silently shipping `main`, so push the tag before publishing a package that points at it.
 
 ## The `starter.json` contract
 
@@ -63,6 +62,8 @@ pnpm run check
 ```
 
 **`rewrite`** — files that get token substitution. A listed file that does not exist only warns; a missing `starter.json` is a hard error.
+
+The CLI reads `starter.json` once and deletes it from the generated project, so it never appears in the scaffolded app or its first commit.
 
 **`env`** — one descriptor per key:
 

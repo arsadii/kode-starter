@@ -110,7 +110,7 @@ Postgres runs in Docker on a free port the CLI picked, and `.env` matches it. `d
 
 ## Troubleshooting
 
-**`Fetch failed` while downloading.** The pinned tag does not exist on the template repo yet. Try `--ref main`, or check `templates.json` in the package.
+**`Fetch failed` while downloading.** The pinned tag does not exist on the template repo. Push the tag, pass `--ref main`, or check `templates.json` in the package.
 **Database connection refused.** Run `docker compose up -d --wait` in the project, then confirm the port in `.env` matches `docker-compose.yml`.
 **Port 5432 already in use.** That is handled: the CLI probes for a free port and writes it to both files. If you moved the project, re-check that they still agree.
 **`pnpm create kode` cannot find the package.** Use `pnpm dlx create-kode@latest` to bypass the cache, or `npm create kode@latest`.
