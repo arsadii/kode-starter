@@ -153,7 +153,10 @@ export async function scaffold({ entry, dir, flags, interactive }) {
       }
       throw err
     }
-    const next = applyTokens(body, ctx)
+    let next = applyTokens(body, ctx)
+    for (const [from, to] of Object.entries(manifest.replace || {})) {
+      next = next.replaceAll(from, applyTokens(to, ctx))
+    }
     if (next !== body) await fs.writeFile(file, next)
   }
 
