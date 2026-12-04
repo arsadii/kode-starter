@@ -81,6 +81,16 @@ async function ensureEnvIgnored(target) {
   await fs.writeFile(file, prefix + ".env\n")
 }
 
+async function applyExcludes({ target, excludes }) {
+  for (const rel of excludes) {
+    const resolved = path.resolve(target, rel)
+    if (resolved !== target && !resolved.startsWith(target + path.sep)) {
+      throw new Error("starter.json: exclude entry escapes the target: " + rel)
+    }
+    await fs.rm(resolved, { recursive: true, force: true })
+  }
+}
+
 async function fetchTemplate({ entry, flags, target }) {
   const spinner = p.spinner()
   const source = flags.from ? path.resolve(flags.from) : "gh:" + entry.repo + "#" + (flags.ref || entry.ref)
@@ -120,6 +130,9 @@ export async function scaffold({ entry, dir, flags, interactive }) {
     throw new Error("starter.json is not valid JSON: " + err.message)
   }
 
+  // Template-only docs (agent guides, maintainer notes) never belong in the app.
+  await applyExcludes({ target, excludes: manifest.exclude || [] })
+
   const needsPostgres = Boolean(manifest.requires && manifest.requires.postgres)
   const ctx = {
     slug,
@@ -140,7 +153,10 @@ export async function scaffold({ entry, dir, flags, interactive }) {
       }
       throw err
     }
-    const next = applyTokens(body, ctx)
+    let next = applyTokens(body, ctx)
+    for (const [from, to] of Object.entries(manifest.replace || {})) {
+      next = next.replaceAll(from, applyTokens(to, ctx))
+    }
     if (next !== body) await fs.writeFile(file, next)
   }
 

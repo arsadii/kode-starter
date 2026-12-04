@@ -22,17 +22,17 @@ cd my-app
 pnpm dev
 ```
 
-You answer three things: which stack, where to put it, and any optional API keys. The rest is automatic: download a pinned template, generate `.env`, install dependencies, start Postgres, and make the first commit.
+You answer three things: which stack, where to put it, and any optional API keys. The rest is automatic: download a pinned template, generate `.env`, install dependencies, and make the first commit. Pass `--docker` to also start Postgres.
 
 ## Requirements
 
 | | |
 | --- | --- |
 | Node.js | 22 or newer |
-| Docker | recommended, for Postgres |
+| Docker | optional, only for `--docker` |
 | Package manager | pnpm, npm, yarn or bun |
 
-No Docker? Pass `--no-docker` and point `DATABASE_URL` at any Postgres you already run.
+Postgres is not started by default. Pass `--docker` to run it in Compose, or point `DATABASE_URL` at any Postgres you already run.
 
 ## What you get
 
@@ -71,14 +71,15 @@ Press enter on optional keys to skip them. Ctrl-C at any prompt leaves nothing b
 | `-y, --yes` | off | No prompts; accept every default |
 | `-f, --force` | off | Replace a non-empty target directory |
 | `--no-install` | install on | Skip dependency installation |
-| `--no-docker` | docker on | Skip `docker compose up` |
+| `--docker` | off | Start Postgres with `docker compose up` |
+| `--no-docker` | | Accepted for backward compatibility; does nothing |
 | `--no-git` | git on | Skip `git init` and the first commit |
 | `-l, --list` | | List available templates and their pinned refs |
 
 Running non-interactively, for scripts and CI:
 
 ```bash
-pnpm create kode acme --template next-payload --yes --no-docker
+pnpm create kode acme --template next-payload --yes
 ```
 
 ## Clerk is optional
@@ -106,13 +107,13 @@ pnpm dev
 | `/dashboard` | Mocked dashboard |
 | `/design-system` | Component catalog |
 
-Postgres runs in Docker on a free port the CLI picked, and `.env` matches it. `docker compose ps` shows it; `docker compose down` stops it.
+With `--docker`, Postgres runs in Docker on a free port the CLI picked, and `.env` matches it. `docker compose ps` shows it; `docker compose down` stops it. Without `--docker`, no container is started; set `DATABASE_URL` in `.env` to your own Postgres.
 
 ## Troubleshooting
 
 **`Fetch failed` while downloading.** The pinned tag does not exist on the template repo. Push the tag, pass `--ref main`, or check `templates.json` in the package.
-**Database connection refused.** Run `docker compose up -d --wait` in the project, then confirm the port in `.env` matches `docker-compose.yml`.
-**Port 5432 already in use.** That is handled: the CLI probes for a free port and writes it to both files. If you moved the project, re-check that they still agree.
+**Database connection refused.** If you scaffolded with `--docker`, run `docker compose up -d --wait` in the project, then confirm the port in `.env` matches `docker-compose.yml`. Otherwise point `DATABASE_URL` at a running Postgres.
+**Port 5432 already in use.** With `--docker` this is handled: the CLI probes for a free port and writes it to both files. If you moved the project, re-check that they still agree.
 **`pnpm create kode` cannot find the package.** Use `pnpm dlx create-kode@latest` to bypass the cache, or `npm create kode@latest`.
 **Dependencies failed to install.** The scaffold still exists. Run `pnpm install` in the project directory and continue.
 

@@ -1,19 +1,42 @@
 {
   "name": "create-kode",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "description": "Scaffold a Kode starter: Next.js + Payload + Clerk, with prompts and sane defaults.",
   "type": "module",
-  "bin": { "create-kode": "./bin/create-kode.js" },
-  "files": ["bin", "src", "templates.json", "README.md", "CONTRIBUTING.md", "LICENSE"],
-  "engines": { "node": ">=22" },
+  "bin": {
+    "create-kode": "./bin/create-kode.js"
+  },
+  "files": [
+    "bin",
+    "src",
+    "templates.json",
+    "README.md",
+    "CONTRIBUTING.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "node bin/create-kode.js",
     "test": "node --test",
     "check": "node --check bin/create-kode.js && node --check src/index.js && node --check src/scaffold.js && node --check src/lib.js && node --check src/args.js"
   },
-  "keywords": ["create", "starter", "template", "scaffold", "nextjs", "payload", "clerk", "kode"],
+  "keywords": [
+    "create",
+    "starter",
+    "template",
+    "scaffold",
+    "nextjs",
+    "payload",
+    "clerk",
+    "kode"
+  ],
   "license": "MIT",
-  "repository": { "type": "git", "url": "git+https://github.com/arsadii/kode-starter.git" },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/arsadii/kode-starter.git"
+  },
   "dependencies": {
     "@clack/prompts": "^0.11.0",
     "giget": "^2.0.0",

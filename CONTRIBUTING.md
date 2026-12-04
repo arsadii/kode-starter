@@ -51,7 +51,10 @@ pnpm run check
 {
   "id": "next-payload",
   "requires": { "node": ">=22", "docker": "recommended", "postgres": "required" },
-  "rewrite": ["docker-compose.yml", ".env.example", "README.md"],
+  "rewrite": ["docker-compose.yml", ".env.example", "AGENTS.md", "CLAUDE.md"],
+  "replace": {
+    "`arsadii/starter-next-payload`": "this repository"
+  },
   "env": [
     { "key": "DATABASE_URL", "template": "postgresql://postgres:postgres@127.0.0.1:__POSTGRES_PORT__/__APP_SLUG__" },
     { "key": "PAYLOAD_SECRET", "generate": "hex32" },
@@ -62,6 +65,10 @@ pnpm run check
 ```
 
 **`rewrite`** — files that get token substitution. A listed file that does not exist only warns; a missing `starter.json` is a hard error.
+
+**`replace`** — string substitutions applied to every `rewrite` file after token substitution. Use it for template-repo references that are correct while developing the template but wrong in a scaffolded app, such as an issue-tracker URL in the agent guides.
+
+**`exclude`** — files or directories removed after copying. Entries must resolve inside the target. Use it for maintainer-only files that should not ship at all.
 
 The CLI reads `starter.json` once and deletes it from the generated project, so it never appears in the scaffolded app or its first commit.
 

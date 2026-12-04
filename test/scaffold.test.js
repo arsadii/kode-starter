@@ -37,7 +37,9 @@ test("scaffold applies the manifest and strips starter.json", async () => {
       path.join(template, "starter.json"),
       JSON.stringify({
         id: "next-payload",
-        rewrite: ["README.md"],
+        rewrite: ["README.md", "AGENTS.md"],
+        replace: { "`arsadii/starter-next-payload`": "this repository" },
+        exclude: ["docs/agents"],
         env: [
           { key: "APP_SLUG", value: "__APP_SLUG__" },
           { key: "SECRET", generate: "hex32" },
@@ -45,6 +47,12 @@ test("scaffold applies the manifest and strips starter.json", async () => {
       }),
     )
     await fs.writeFile(path.join(template, "README.md"), "# __APP_NAME__\n")
+    await fs.writeFile(
+      path.join(template, "AGENTS.md"),
+      "Issues live in GitHub Issues for `arsadii/starter-next-payload` and are managed with `gh`.\n",
+    )
+    await fs.mkdir(path.join(template, "docs", "agents"), { recursive: true })
+    await fs.writeFile(path.join(template, "docs", "agents", "issue-tracker.md"), "# issues\n")
 
     const summary = await scaffold({
       entry,
@@ -56,6 +64,13 @@ test("scaffold applies the manifest and strips starter.json", async () => {
     assert.equal(summary.slug, "acme")
     assert.equal(summary.pm, "pnpm")
     await assert.rejects(fs.access(path.join(target, "starter.json")), { code: "ENOENT" })
+    await assert.rejects(fs.access(path.join(target, "docs", "agents")), { code: "ENOENT" })
+
+    const agents = await fs.readFile(path.join(target, "AGENTS.md"), "utf8")
+    assert.equal(
+      agents,
+      "Issues live in GitHub Issues for this repository and are managed with `gh`.\n",
+    )
 
     const pkg = JSON.parse(await fs.readFile(path.join(target, "package.json"), "utf8"))
     assert.equal(pkg.name, "acme")
