@@ -167,7 +167,7 @@ composer run dev
 | `/dashboard/items` | Mocked items list and CRUD |
 | `/settings/profile`, `/settings/security`, `/settings/appearance` | Account settings |
 
-With `--docker`, MySQL runs in Docker on a free port the CLI picked, and `.env` and `docker-compose.yml` match it. Without `--docker`, no container is started; start your own MySQL server (default `127.0.0.1:3306`, user `kode`, password `secret`) or update `DB_*` in `.env`. If MySQL is not reachable, start it or edit `.env` before running migrations.
+With `--docker`, MySQL runs in Docker on a free port the CLI picked, and `.env` and `docker-compose.yml` match it. Without `--docker`, no container is started; start your own MySQL server (default `127.0.0.1:3306`, user `root`, empty password) or update `DB_*` in `.env`. If MySQL is not reachable, start it or edit `.env` before running migrations.
 
 ## Troubleshooting
 

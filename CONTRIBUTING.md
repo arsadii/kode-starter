@@ -78,6 +78,8 @@ That test needs a reachable MySQL server unless you add `--docker`.
     { "key": "DB_CONNECTION", "value": "mysql" },
     { "key": "DB_PORT", "template": "__DB_PORT__" },
     { "key": "DB_DATABASE", "template": "__APP_SLUG__" },
+    { "key": "DB_USERNAME", "value": "root" },
+    { "key": "DB_PASSWORD", "value": "" },
     { "key": "GOOGLE_CLIENT_ID", "optional": true, "prompt": "Google client ID — enter to skip" }
   ],
   "install": ["composer install --no-interaction", "pnpm install"],
