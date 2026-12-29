@@ -1,0 +1,52 @@
+{
+  "id": "next-payload",
+  "name": "Next.js + Payload + Clerk",
+  "description": "App Router marketing site, optional Clerk auth, a mocked dashboard, and a public design-system catalog.",
+  "requires": {
+    "node": ">=22",
+    "docker": "recommended",
+    "postgres": "required"
+  },
+  "rewrite": [
+    "docker-compose.yml",
+    ".env.example",
+    "AGENTS.md",
+    "CLAUDE.md"
+  ],
+  "replace": {
+    "`arsadii/starter-next-payload`": "this repository"
+  },
+  "env": [
+    {
+      "key": "POSTGRES_PORT",
+      "value": "__POSTGRES_PORT__"
+    },
+    {
+      "key": "DATABASE_URL",
+      "template": "postgresql://postgres:postgres@127.0.0.1:__POSTGRES_PORT__/__APP_SLUG__"
+    },
+    {
+      "key": "PAYLOAD_SECRET",
+      "generate": "hex32"
+    },
+    {
+      "key": "NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY",
+      "optional": true,
+      "prompt": "Clerk publishable key (pk_…) — enter to skip"
+    },
+    {
+      "key": "CLERK_SECRET_KEY",
+      "optional": true,
+      "secret": true,
+      "prompt": "Clerk secret key (sk_…) — enter to skip"
+    },
+    {
+      "key": "NEXT_PUBLIC_CLERK_SIGN_IN_URL",
+      "value": "/sign-in"
+    },
+    {
+      "key": "NEXT_PUBLIC_CLERK_SIGN_UP_URL",
+      "value": "/sign-up"
+    }
+  ]
+}
