@@ -8,16 +8,19 @@ import { downloadTemplate } from "giget"
 import pc from "picocolors"
 import {
   applyTokens,
+  defaultDatabasePort,
   detectPackageManager,
   formatEnvFile,
   freePort,
+  mergeEnvFile,
   resolveEnvValue,
   validateSlug,
 } from "./lib.js"
 
 const run = promisify(execFile)
 
-const SKIP_DIRS = ["node_modules", ".next", ".git", "test-results", ".turbo", ".vercel"]
+const SKIP_DIRS = ["node_modules", ".next", ".git", "test-results", ".turbo", ".vercel", "vendor"]
+const MAX_BUFFER = 1024 * 1024 * 64
 
 export class Cancelled extends Error {
   constructor() {
@@ -33,6 +36,25 @@ function shouldSkip(source) {
 function firstLine(err) {
   const raw = (err && (err.stderr || err.message)) || String(err)
   return String(raw).trim().split("\n")[0]
+}
+
+function runShell(command, cwd) {
+  return run(command, [], { cwd, shell: true, maxBuffer: MAX_BUFFER })
+}
+
+function databaseEngine(manifest) {
+  const requires = manifest.requires || {}
+  if (requires.mysql) return "mysql"
+  if (requires.postgres) return "postgres"
+  return null
+}
+
+function applyManifestReplacements(input, manifest, ctx) {
+  let next = applyTokens(input, ctx)
+  for (const [from, to] of Object.entries(manifest.replace || {})) {
+    next = next.replaceAll(from, applyTokens(to, ctx))
+  }
+  return next
 }
 
 async function guardTarget({ target, flags, interactive }) {
@@ -110,6 +132,32 @@ async function fetchTemplate({ entry, flags, target }) {
   }
 }
 
+async function writeEnvFile({ target, manifest, envEntries, ctx, warnings }) {
+  const envFile = path.join(target, ".env")
+  const envSource = manifest.envSource
+
+  if (!envSource) {
+    await fs.writeFile(envFile, formatEnvFile(envEntries), { mode: 0o600 })
+    return
+  }
+
+  let sourceBody
+  try {
+    sourceBody = await fs.readFile(path.join(target, envSource), "utf8")
+  } catch (err) {
+    if (err.code === "ENOENT") {
+      warnings.push(envSource + " is listed in starter.json.envSource but missing from the template")
+      await fs.writeFile(envFile, formatEnvFile(envEntries), { mode: 0o600 })
+      return
+    }
+    throw err
+  }
+
+  const rewritten = applyManifestReplacements(sourceBody, manifest, ctx)
+  await fs.writeFile(envFile, mergeEnvFile(rewritten, envEntries), { mode: 0o600 })
+  await fs.chmod(envFile, 0o600)
+}
+
 export async function scaffold({ entry, dir, flags, interactive }) {
   const target = path.resolve(dir)
   const slug = path.basename(target)
@@ -133,10 +181,13 @@ export async function scaffold({ entry, dir, flags, interactive }) {
   // Template-only docs (agent guides, maintainer notes) never belong in the app.
   await applyExcludes({ target, excludes: manifest.exclude || [] })
 
-  const needsPostgres = Boolean(manifest.requires && manifest.requires.postgres)
+  const engine = databaseEngine(manifest)
+  const defaultPort = defaultDatabasePort(engine)
+  const dbPort = engine ? (flags.docker ? await freePort(defaultPort) : defaultPort) : undefined
   const ctx = {
     slug,
-    postgresPort: needsPostgres && flags.docker ? await freePort(5432) : 5432,
+    dbPort,
+    postgresPort: engine === "postgres" ? dbPort : undefined,
   }
 
   const warnings = []
@@ -153,10 +204,7 @@ export async function scaffold({ entry, dir, flags, interactive }) {
       }
       throw err
     }
-    let next = applyTokens(body, ctx)
-    for (const [from, to] of Object.entries(manifest.replace || {})) {
-      next = next.replaceAll(from, applyTokens(to, ctx))
-    }
+    const next = applyManifestReplacements(body, manifest, ctx)
     if (next !== body) await fs.writeFile(file, next)
   }
 
@@ -198,7 +246,7 @@ export async function scaffold({ entry, dir, flags, interactive }) {
     throw new Error("Missing required env values: " + missing.join(", ") + ". Drop --yes to be prompted.")
   }
 
-  await fs.writeFile(path.join(target, ".env"), formatEnvFile(envEntries), { mode: 0o600 })
+  await writeEnvFile({ target, manifest, envEntries, ctx, warnings })
 
   // starter.json is scaffolding metadata, not part of the generated app. It is
   // removed before install and git init so it never lands in the first commit.
@@ -209,23 +257,51 @@ export async function scaffold({ entry, dir, flags, interactive }) {
 
   let installed = false
   if (flags.install) {
-    spinner.start("Installing dependencies with " + pm)
-    try {
-      await run(pm, ["install"], { cwd: target, maxBuffer: 1024 * 1024 * 64 })
-      spinner.stop("Dependencies installed with " + pc.cyan(pm))
+    const installCommands = Array.isArray(manifest.install) ? manifest.install : []
+    if (installCommands.length > 0) {
       installed = true
+      for (const command of installCommands) {
+        spinner.start("Running " + pc.dim(command))
+        try {
+          await runShell(command, target)
+          spinner.stop("Ran " + pc.dim(command))
+        } catch (err) {
+          spinner.stop(pc.yellow("Command failed. Run it yourself: " + command))
+          warnings.push(command + ": " + firstLine(err))
+          installed = false
+        }
+      }
+    } else {
+      spinner.start("Installing dependencies with " + pm)
+      try {
+        await run(pm, ["install"], { cwd: target, maxBuffer: MAX_BUFFER })
+        spinner.stop("Dependencies installed with " + pc.cyan(pm))
+        installed = true
+      } catch (err) {
+        spinner.stop(pc.yellow("Install failed. Run " + pm + " install yourself."))
+        warnings.push(pm + " install: " + firstLine(err))
+      }
+    }
+  }
+
+  for (const command of Array.isArray(manifest.setup) ? manifest.setup : []) {
+    spinner.start("Running setup: " + pc.dim(command))
+    try {
+      await runShell(command, target)
+      spinner.stop("Ran setup: " + pc.dim(command))
     } catch (err) {
-      spinner.stop(pc.yellow("Install failed. Run " + pm + " install yourself."))
-      warnings.push(pm + " install: " + firstLine(err))
+      spinner.stop(pc.yellow("Setup failed. Run it yourself: " + command))
+      warnings.push(command + ": " + firstLine(err))
     }
   }
 
   let docker = false
-  if (flags.docker && needsPostgres) {
-    spinner.start("Starting Postgres with docker compose")
+  if (flags.docker && engine) {
+    const label = engine === "mysql" ? "MySQL" : "Postgres"
+    spinner.start("Starting " + label + " with docker compose")
     try {
       await run("docker", ["compose", "up", "-d", "--wait"], { cwd: target, maxBuffer: 1024 * 1024 * 16 })
-      spinner.stop("Postgres is up on port " + pc.cyan(String(ctx.postgresPort)))
+      spinner.stop(label + " is up on port " + pc.cyan(String(dbPort)))
       docker = true
     } catch (err) {
       spinner.stop(pc.yellow("docker compose failed. Start the database yourself."))
@@ -246,5 +322,18 @@ export async function scaffold({ entry, dir, flags, interactive }) {
     }
   }
 
-  return { target, slug, source, pm, installed, docker, git, needsPostgres, warnings }
+  return {
+    target,
+    slug,
+    source,
+    pm,
+    installed,
+    docker,
+    git,
+    engine,
+    databasePort: dbPort,
+    dev: manifest.dev || pm + " dev",
+    needsPostgres: engine === "postgres",
+    warnings,
+  }
 }

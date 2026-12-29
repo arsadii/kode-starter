@@ -3,7 +3,7 @@ import net from "node:net"
 import { randomBytes, randomUUID } from "node:crypto"
 
 const SLUG = /^[a-z0-9][a-z0-9._-]*$/
-const NEEDS_QUOTES = /["'#\s]/
+const NEEDS_QUOTES = /[\"'#\s]/
 const MANAGERS = ["pnpm", "yarn", "bun", "npm"]
 
 export function validateSlug(slug) {
@@ -19,10 +19,19 @@ export function validateSlug(slug) {
 }
 
 export function applyTokens(input, ctx) {
+  const dbPort = ctx.dbPort ?? ctx.postgresPort ?? 5432
+  const postgresPort = ctx.postgresPort ?? ctx.dbPort ?? 5432
   return String(input)
     .replaceAll("__APP_SLUG__", ctx.slug)
     .replaceAll("__APP_NAME__", ctx.slug)
-    .replaceAll("__POSTGRES_PORT__", String(ctx.postgresPort || 5432))
+    .replaceAll("__POSTGRES_PORT__", String(postgresPort))
+    .replaceAll("__DB_PORT__", String(dbPort))
+}
+
+export function defaultDatabasePort(engine) {
+  if (engine === "postgres") return 5432
+  if (engine === "mysql") return 3306
+  return null
 }
 
 export function resolveEnvValue(desc, ctx) {
@@ -38,13 +47,39 @@ export function resolveEnvValue(desc, ctx) {
   throw new Error('starter.json: unknown generate "' + kind + '" for ' + desc.key)
 }
 
+function formatEnvValue(value) {
+  return value === "" || NEEDS_QUOTES.test(value) ? JSON.stringify(value) : value
+}
+
 export function formatEnvFile(entries) {
   if (entries.length === 0) return ""
-  const lines = entries.map(([key, value]) => {
-    const safe = value === "" || NEEDS_QUOTES.test(value) ? JSON.stringify(value) : value
-    return key + "=" + safe
-  })
+  const lines = entries.map(([key, value]) => key + "=" + formatEnvValue(value))
   return lines.join("\n") + "\n"
+}
+
+export function mergeEnvFile(existing, entries) {
+  const pending = new Map(entries)
+  const lines = String(existing).split(/\r?\n/)
+  const hadTrailingNewline = lines.length > 0 && lines[lines.length - 1] === ""
+
+  if (hadTrailingNewline) lines.pop()
+
+  const nextLines = lines.map((line) => {
+    const match = /^(\s*)([A-Za-z_][A-Za-z0-9_]*)(\s*)=(.*)$/.exec(line)
+    if (!match) return line
+    const key = match[2]
+    if (!pending.has(key)) return line
+    const value = pending.get(key)
+    pending.delete(key)
+    return key + "=" + formatEnvValue(value)
+  })
+
+  for (const [key, value] of pending) {
+    nextLines.push(key + "=" + formatEnvValue(value))
+  }
+
+  if (nextLines.length === 0) return ""
+  return nextLines.join("\n") + "\n"
 }
 
 export function detectPackageManager(templatePkg, userAgent) {

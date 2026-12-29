@@ -1,9 +1,13 @@
 import assert from "node:assert/strict"
+import { execFileSync } from "node:child_process"
 import test from "node:test"
 import {
   applyTokens,
+  defaultDatabasePort,
   detectPackageManager,
   formatEnvFile,
+  loadRegistry,
+  mergeEnvFile,
   resolveEnvValue,
   validateSlug,
 } from "../src/lib.js"
@@ -19,6 +23,16 @@ test("slug validation", () => {
 test("token substitution", () => {
   const ctx = { slug: "acme", postgresPort: 5544 }
   assert.equal(applyTokens("__APP_SLUG__/__APP_NAME__:__POSTGRES_PORT__", ctx), "acme/acme:5544")
+
+  const mysqlCtx = { slug: "acme", dbPort: 3307 }
+  assert.equal(applyTokens("__DB_PORT__:__APP_SLUG__", mysqlCtx), "3307:acme")
+  assert.equal(applyTokens("__POSTGRES_PORT__", mysqlCtx), "3307")
+})
+
+test("default database ports", () => {
+  assert.equal(defaultDatabasePort("mysql"), 3306)
+  assert.equal(defaultDatabasePort("postgres"), 5432)
+  assert.equal(defaultDatabasePort(null), null)
 })
 
 test("env value resolution", () => {
@@ -36,9 +50,47 @@ test("env file formatting", () => {
   assert.equal(formatEnvFile([["HASH", "a#b"]]), 'HASH="a#b"\n')
 })
 
+test("env file merge preserves comments and other keys", () => {
+  const existing = [
+    "# comment line",
+    "APP_NAME=Template",
+    "KEEP=value",
+    "# COMMENTED=old",
+    "",
+  ].join("\n")
+  const merged = mergeEnvFile(existing, [
+    ["APP_NAME", "acme"],
+    ["DB_PORT", "3307"],
+  ])
+  assert.equal(
+    merged,
+    ["# comment line", "APP_NAME=acme", "KEEP=value", "# COMMENTED=old", "DB_PORT=3307", ""].join("\n"),
+  )
+})
+
 test("package manager precedence", () => {
   assert.equal(detectPackageManager({ packageManager: "npm@10.0.0" }, "pnpm/9.0.0"), "npm")
   assert.equal(detectPackageManager({}, "yarn/4.0.0"), "yarn")
   assert.equal(detectPackageManager({}, ""), "pnpm")
   assert.equal(detectPackageManager({ packageManager: "wat@1" }, "bun/1.1.0"), "bun")
+})
+
+test("registry includes the laravel template after next-payload", () => {
+  const templates = loadRegistry()
+  assert.equal(templates[0].id, "next-payload")
+  const laravel = templates.find((template) => template.id === "laravel-react")
+  assert.ok(laravel)
+  assert.equal(laravel.name, "Laravel + React")
+  assert.equal(laravel.repo, "arsadii/starter-laravel-react")
+  assert.equal(laravel.ref, "v0.1.0")
+})
+
+test("--list prints both templates", () => {
+  const output = execFileSync(process.execPath, ["bin/create-kode.js", "--list"], {
+    cwd: new URL("..", import.meta.url).pathname,
+    encoding: "utf8",
+  })
+  assert.match(output, /next-payload/)
+  assert.match(output, /laravel-react/)
+  assert.match(output, /Laravel \+ React/)
 })
