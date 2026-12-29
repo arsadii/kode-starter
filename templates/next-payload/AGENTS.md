@@ -17,7 +17,7 @@ Start with `.claude/skills/payload/SKILL.md` for a quick reference, then see `.c
 
 ### Issue tracker
 
-Issues live in GitHub Issues for `arsadii/starter-next-payload` and are managed with `gh`. See `docs/agents/issue-tracker.md`.
+Issues live in GitHub Issues for `arsadii/kode-starter` and are managed with `gh`. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 

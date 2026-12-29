@@ -49,10 +49,10 @@ Databases are not started by default. Pass `--docker` to run the template databa
 
 | id | name | repo | ref |
 | --- | --- | --- | --- |
-| `next-payload` | Next.js + Payload + Clerk | `arsadii/starter-next-payload` | `v0.1.3` |
+| `next-payload` | Next.js + Payload + Clerk | `arsadii/kode-starter/templates/next-payload` | `next-payload-v0.1.4` |
 | `laravel-react` | Laravel + React | `arsadii/starter-laravel-react` | `v0.1.0` |
 
-Run `pnpm create kode --list` to see the current registry.
+The bundled Next.js template lives in this repository under `templates/next-payload`. Run `pnpm create kode --list` to see the current registry.
 
 ## What you get
 
@@ -173,7 +173,7 @@ With `--docker`, MySQL runs in Docker on a free port the CLI picked, and `.env` 
 
 ## Troubleshooting
 
-**`Fetch failed` while downloading.** The pinned tag does not exist on the template repo. Push the tag, pass `--ref main`, or check `templates.json` in the package.
+**`Fetch failed` while downloading.** The pinned tag does not exist for the template path. Push the tag, pass `--ref main`, or check `templates.json` in the package.
 **Database connection refused.** If you scaffolded with `--docker`, run `docker compose up -d --wait` in the project, then confirm the port in `.env` matches `docker-compose.yml`. Otherwise start your own database and match the settings in `.env`.
 **Port already in use.** With `--docker` this is handled: the CLI probes for a free port and writes it to the template files. If you moved the project, re-check that they still agree.
 **`pnpm create kode` cannot find the package.** Use `pnpm dlx create-kode@latest` to bypass the cache, or `npm create kode@latest`.

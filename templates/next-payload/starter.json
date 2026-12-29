@@ -14,7 +14,7 @@
     "CLAUDE.md"
   ],
   "replace": {
-    "`arsadii/starter-next-payload`": "this repository"
+    "`arsadii/kode-starter`": "this repository"
   },
   "env": [
     {
