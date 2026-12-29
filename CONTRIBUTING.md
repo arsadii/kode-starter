@@ -7,7 +7,7 @@ bin/create-kode.js   shebang, Node version guard, imports src/index.js
 src/index.js         prompts, flags, outro
 src/args.js          argument parsing (no dependencies)
 src/lib.js           pure helpers: slugs, tokens, env, ports, registry
-src/scaffold.js      the pipeline: fetch, manifest, rewrite, env, install, docker, git
+src/scaffold.js      the pipeline: fetch, manifest, rewrite, env, install, setup, docker, git
 templates.json       the registry that ships with the package
 test/                node:test, no test framework
 ```
@@ -19,12 +19,24 @@ No build step. Plain ESM, run directly — keep it that way, it is why `pnpm cre
 ```bash
 pnpm install
 node bin/create-kode.js --list
-node bin/create-kode.js acme --from ../starter-next-payload --yes --no-docker
+node bin/create-kode.js acme --from ../kode-starter-payload-next --yes --no-docker
+node bin/create-kode.js acme --from ../kode-starter-laravel-react --template laravel-react --yes --no-docker
 pnpm test
 pnpm run check
 ```
 
-`--from` copies a local directory and skips `node_modules`, `.next`, `.git`, `.turbo` and `test-results`. It is the fast loop for template work: no push, no tag, no network.
+`--from` copies a local directory and skips `node_modules`, `.next`, `.git`, `.turbo`, `test-results` and `vendor` (PHP). It is the fast loop for template work: no push, no tag, no network.
+
+Local scaffold smoke test for the Laravel template:
+
+```bash
+node bin/create-kode.js /tmp/laravel-smoke \
+  --from ../kode-starter-laravel-react \
+  --template laravel-react \
+  --yes --no-docker
+```
+
+That test needs a reachable MySQL server unless you add `--docker`.
 
 ## Adding a template
 
@@ -36,9 +48,9 @@ pnpm run check
 
 ```json
 {
-  "id": "next-payload",
-  "name": "Next.js + Payload + Clerk",
-  "repo": "arsadii/starter-next-payload",
+  "id": "laravel-react",
+  "name": "Laravel + React",
+  "repo": "arsadii/starter-laravel-react",
   "ref": "v0.1.0"
 }
 ```
@@ -49,28 +61,40 @@ pnpm run check
 
 ```json
 {
-  "id": "next-payload",
-  "requires": { "node": ">=22", "docker": "recommended", "postgres": "required" },
-  "rewrite": ["docker-compose.yml", ".env.example", "AGENTS.md", "CLAUDE.md"],
-  "replace": {
-    "`arsadii/starter-next-payload`": "this repository"
+  "id": "laravel-react",
+  "requires": {
+    "php": ">=8.3",
+    "composer": ">=2",
+    "node": ">=22",
+    "mysql": "required"
   },
+  "rewrite": [".env.example", "docker-compose.yml"],
+  "replace": {
+    "arsadii/starter-laravel-react": "this repository"
+  },
+  "envSource": ".env.example",
   "env": [
-    { "key": "DATABASE_URL", "template": "postgresql://postgres:postgres@127.0.0.1:__POSTGRES_PORT__/__APP_SLUG__" },
-    { "key": "PAYLOAD_SECRET", "generate": "hex32" },
-    { "key": "NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY", "optional": true, "prompt": "Clerk publishable key (pk_...)" },
-    { "key": "CLERK_SECRET_KEY", "optional": true, "secret": true, "prompt": "Clerk secret key (sk_...)" }
-  ]
+    { "key": "APP_NAME", "value": "__APP_NAME__" },
+    { "key": "DB_CONNECTION", "value": "mysql" },
+    { "key": "DB_PORT", "template": "__DB_PORT__" },
+    { "key": "DB_DATABASE", "template": "__APP_SLUG__" },
+    { "key": "GOOGLE_CLIENT_ID", "optional": true, "prompt": "Google client ID — enter to skip" }
+  ],
+  "install": ["composer install --no-interaction", "pnpm install"],
+  "setup": ["php artisan key:generate --ansi", "php artisan migrate --seed --force"],
+  "dev": "composer run dev"
 }
 ```
 
-**`rewrite`** — files that get token substitution. A listed file that does not exist only warns; a missing `starter.json` is a hard error.
+**`rewrite`** — files that get token substitution and `replace` substitutions. A listed file that does not exist only warns; a missing `starter.json` is a hard error.
 
 **`replace`** — string substitutions applied to every `rewrite` file after token substitution. Use it for template-repo references that are correct while developing the template but wrong in a scaffolded app, such as an issue-tracker URL in the agent guides.
 
 **`exclude`** — files or directories removed after copying. Entries must resolve inside the target. Use it for maintainer-only files that should not ship at all.
 
 The CLI reads `starter.json` once and deletes it from the generated project, so it never appears in the scaffolded app or its first commit.
+
+**`envSource`** — optional path to an env template such as `.env.example`. When declared and present, the CLI copies it to `.env` with owner-only permissions (`0600`), applies token and `replace` substitutions, and then merges the resolved `env` descriptor values over it. Keys not named in `env` keep their comments and formatting. If the declared file is missing, the CLI warns and falls back to descriptor-only `.env` output. Without `envSource`, only descriptor keys are written.
 
 **`env`** — one descriptor per key:
 
@@ -83,30 +107,42 @@ The CLI reads `starter.json` once and deletes it from the generated project, so 
 | `secret` | Prompt with a masked input |
 | `prompt` | Question text, defaults to the key |
 
-**Tokens** — `__APP_SLUG__` (target directory name), `__APP_NAME__` (same), `__POSTGRES_PORT__` (free port probed at scaffold time).
+**`install`** — ordered list of shell commands run in the target directory during dependency installation. When omitted, the CLI uses the package manager's `install` command. A failed command becomes a warning in the summary and the scaffold continues.
+
+**`setup`** — ordered list of shell commands run after the env file is written and install finishes. Failures become warnings and do not crash the scaffold.
+
+**`requires`** — declares stack requirements. `mysql` and `postgres` select the database engine and its default port (`3306` or `5432`). With `--docker`, the CLI probes a free port for the declared engine, substitutes the port tokens, and runs `docker compose up -d --wait`. Without `--docker`, port tokens resolve to the engine default. No database requirement means no Docker step.
+
+**`dev`** — optional command string shown in the outro as the next step. Defaults to `<package manager> dev`.
+
+**Tokens** — `__APP_SLUG__` (target directory name), `__APP_NAME__` (same), `__DB_PORT__` (probed free port for the declared database engine, or its default), `__POSTGRES_PORT__` (legacy alias; resolves to the database port so existing Postgres templates keep working).
 
 ## Rules for template authors
 
-- `docker-compose.yml` must publish `"__POSTGRES_PORT__:5432"` and set `POSTGRES_DB: __APP_SLUG__`, and must be listed in `rewrite`. Otherwise `DATABASE_URL` and the container disagree about the port and the first `pnpm dev` fails.
-- Leave Clerk keys empty in `.env.example`. A placeholder starting with `pk_` passes the app-side shape check and crashes later.
+- MySQL templates: `docker-compose.yml` must publish `"__DB_PORT__:3306"` and set the database name and credentials consistently with `.env.example`, and must be listed in `rewrite`.
+- Postgres templates: `docker-compose.yml` must publish `"__POSTGRES_PORT__:5432"` and set `POSTGRES_DB: __APP_SLUG__`, and must be listed in `rewrite`. `__DB_PORT__` also works.
+- Leave optional keys empty in `.env.example`. A placeholder that looks valid can pass an app-side shape check and crash later.
 - `.gitignore` must cover `.env`. The CLI appends it before the first commit, but doing it in the template is cleaner.
 - Keep `package.json` `name` as anything; the CLI overwrites it with the slug.
 - If the template is not a pnpm project, set `packageManager` in its `package.json`. The CLI reads it first, then falls back to the invoker.
+- Keep stack-specific install and setup steps in `install` and `setup`; do not add template-id branches to the CLI.
 
 ## Design rule
 
 Anything stack-specific belongs in `starter.json`. If you are about to write `if (entry.id === "...")`, stop and put it in the manifest instead.
 
-Known gap: `install`, `docker compose` and `git` are hardcoded steps. A template that needs a different setup command needs a manifest field for it, not a special case.
+The Docker Compose and git steps stay in the CLI. Database engine choice comes from `requires.mysql` / `requires.postgres`, and stack-specific commands come from `install` / `setup` / `dev`.
 
 ## Before publishing
 
 ```bash
 pnpm test
-node bin/create-kode.js /tmp/acme --from ../starter-next-payload --yes --no-docker
+node bin/create-kode.js /tmp/acme --from ../kode-starter-payload-next --template next-payload --yes --no-docker
 npm pack --dry-run
 npm publish --access public
 cd /tmp && rm -rf smoke && pnpm create kode smoke --yes
 ```
+
+Release prerequisites for `laravel-react`: the `arsadii/starter-laravel-react` repository and its `v0.1.0` tag must be pushed to GitHub before remote scaffolding uses the pinned registry ref. Until then, verify with `--from ../kode-starter-laravel-react`.
 
 Test from the tarball, not the checkout. A missing `files` entry (`templates.json`, `src/`) only shows up there. Keep `CONTRIBUTING.md`, `README.md` and `LICENSE` in `files` so the package is self-describing.

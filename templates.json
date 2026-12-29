@@ -5,6 +5,12 @@
       "name": "Next.js + Payload + Clerk",
       "repo": "arsadii/starter-next-payload",
       "ref": "v0.1.3"
+    },
+    {
+      "id": "laravel-react",
+      "name": "Laravel + React",
+      "repo": "arsadii/starter-laravel-react",
+      "ref": "v0.1.0"
     }
   ]
 }

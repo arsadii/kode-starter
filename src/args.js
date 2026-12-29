@@ -12,7 +12,7 @@ export const HELP = [
   "  -y, --yes             Accept every default; no prompts",
   "  -f, --force           Replace the target directory if it is not empty",
   "      --no-install      Skip dependency installation",
-  "      --docker          Start Postgres with docker compose",
+  "      --docker          Start the template database (MySQL or Postgres) with docker compose",
   "      --no-docker       No-op; docker is off by default (kept for compatibility)",
   "      --no-git          Skip git init and the initial commit",
   "  -l, --list            List available templates",
@@ -22,6 +22,7 @@ export const HELP = [
   "Examples",
   "  pnpm create kode",
   "  pnpm create kode acme --template next-payload",
+  "  pnpm create kode acme --template laravel-react --docker",
   "  node bin/create-kode.js /tmp/acme --from ../starter --yes --no-docker",
 ].join("\n")
 
