@@ -409,3 +409,181 @@ test("next-payload manifest keeps legacy postgres behavior and dev fallback", as
     assert.match(env, /^PAYLOAD_SECRET=[0-9a-f]{64}$/m)
   })
 })
+
+test("missing source with --force leaves the old target intact", async () => {
+  await withFixture(async (root) => {
+    const target = path.join(root, "acme")
+    await fs.mkdir(target, { recursive: true })
+    await fs.writeFile(path.join(target, "old.txt"), "keep me\n")
+
+    await assert.rejects(
+      scaffold({
+        entry,
+        dir: target,
+        flags: { ...flags, force: true, from: path.join(root, "missing-template") },
+        interactive: false,
+      }),
+    )
+
+    assert.equal(await fs.readFile(path.join(target, "old.txt"), "utf8"), "keep me\n")
+    await assert.rejects(fs.access(path.join(target, "package.json")), { code: "ENOENT" })
+  })
+})
+
+test("a template without starter.json leaves the old target intact", async () => {
+  await withFixture(async (root) => {
+    const template = await makeTemplate(root)
+    const target = path.join(root, "acme")
+    await fs.mkdir(target, { recursive: true })
+    await fs.writeFile(path.join(target, "old.txt"), "keep me\n")
+
+    await assert.rejects(
+      scaffold({
+        entry,
+        dir: target,
+        flags: { ...flags, force: true, from: template },
+        interactive: false,
+      }),
+      /no starter\.json/,
+    )
+
+    assert.equal(await fs.readFile(path.join(target, "old.txt"), "utf8"), "keep me\n")
+  })
+})
+
+test("invalid starter.json leaves the old target intact", async () => {
+  await withFixture(async (root) => {
+    const template = await makeTemplate(root)
+    await fs.writeFile(path.join(template, "starter.json"), "{not json")
+    const target = path.join(root, "acme")
+    await fs.mkdir(target, { recursive: true })
+    await fs.writeFile(path.join(target, "old.txt"), "keep me\n")
+
+    await assert.rejects(
+      scaffold({
+        entry,
+        dir: target,
+        flags: { ...flags, force: true, from: template },
+        interactive: false,
+      }),
+      /not valid JSON/,
+    )
+
+    assert.equal(await fs.readFile(path.join(target, "old.txt"), "utf8"), "keep me\n")
+  })
+})
+
+test("the current directory is not replaced even with --force", async () => {
+  await withFixture(async (root) => {
+    const template = await makeTemplate(root)
+    await fs.writeFile(path.join(template, "starter.json"), "{}")
+    const target = path.join(root, "acme")
+    await fs.mkdir(target, { recursive: true })
+    await fs.writeFile(path.join(target, "old.txt"), "keep me\n")
+    const oldCwd = process.cwd()
+
+    process.chdir(target)
+    try {
+      await assert.rejects(
+        scaffold({
+          entry,
+          dir: ".",
+          flags: { ...flags, force: true, from: template },
+          interactive: false,
+        }),
+        /current directory or one of its parents/,
+      )
+    } finally {
+      process.chdir(oldCwd)
+    }
+
+    assert.equal(await fs.readFile(path.join(target, "old.txt"), "utf8"), "keep me\n")
+  })
+})
+
+test("a parent of the current directory is not replaced even with --force", async () => {
+  await withFixture(async (root) => {
+    const template = await makeTemplate(root)
+    await fs.writeFile(path.join(template, "starter.json"), "{}")
+    const target = path.join(root, "parent")
+    const child = path.join(target, "child")
+    await fs.mkdir(child, { recursive: true })
+    await fs.writeFile(path.join(target, "old.txt"), "keep me\n")
+    const oldCwd = process.cwd()
+
+    process.chdir(child)
+    try {
+      await assert.rejects(
+        scaffold({
+          entry,
+          dir: target,
+          flags: { ...flags, force: true, from: template },
+          interactive: false,
+        }),
+        /current directory or one of its parents/,
+      )
+    } finally {
+      process.chdir(oldCwd)
+    }
+
+    assert.equal(await fs.readFile(path.join(target, "old.txt"), "utf8"), "keep me\n")
+  })
+})
+
+test("the current directory works when it is empty", async () => {
+  await withFixture(async (root) => {
+    const template = await makeTemplate(root)
+    await fs.writeFile(
+      path.join(template, "starter.json"),
+      JSON.stringify({ rewrite: ["README.md"] }),
+    )
+    await fs.writeFile(path.join(template, "README.md"), "# __APP_NAME__\n")
+    const target = path.join(root, "acme")
+    await fs.mkdir(target, { recursive: true })
+    const oldCwd = process.cwd()
+
+    process.chdir(target)
+    try {
+      const summary = await scaffold({
+        entry,
+        dir: ".",
+        flags: { ...flags, from: template },
+        interactive: false,
+      })
+      assert.equal(summary.slug, "acme")
+    } finally {
+      process.chdir(oldCwd)
+    }
+
+    assert.equal(await fs.readFile(path.join(target, "README.md"), "utf8"), "# acme\n")
+    await assert.rejects(fs.access(path.join(target, "starter.json")), { code: "ENOENT" })
+  })
+})
+
+test("successful --force replaces old files with new ones", async () => {
+  await withFixture(async (root) => {
+    const template = await makeTemplate(root)
+    await fs.writeFile(
+      path.join(template, "starter.json"),
+      JSON.stringify({ rewrite: ["README.md"] }),
+    )
+    await fs.writeFile(path.join(template, "README.md"), "# __APP_NAME__\n")
+    const target = path.join(root, "acme")
+    await fs.mkdir(target, { recursive: true })
+    await fs.writeFile(path.join(target, "old.txt"), "remove me\n")
+
+    await scaffold({
+      entry,
+      dir: target,
+      flags: { ...flags, force: true, from: template },
+      interactive: false,
+    })
+
+    await assert.rejects(fs.access(path.join(target, "old.txt")), { code: "ENOENT" })
+    assert.equal(await fs.readFile(path.join(target, "README.md"), "utf8"), "# acme\n")
+    const pkg = JSON.parse(await fs.readFile(path.join(target, "package.json"), "utf8"))
+    assert.equal(pkg.name, "acme")
+    const stat = await fs.stat(path.join(target, ".env"))
+    assert.equal(stat.mode & 0o777, 0o600)
+  })
+})
