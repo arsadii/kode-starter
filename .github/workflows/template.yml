@@ -122,9 +122,7 @@ jobs:
         run: |
           php artisan key:generate --ansi
           php artisan migrate --seed --force
+          pnpm run build
       - name: Run CI checks
         working-directory: ${{ runner.temp }}/ci
         run: composer ci:check
-      - name: Build
-        working-directory: ${{ runner.temp }}/ci
-        run: pnpm run build

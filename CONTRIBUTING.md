@@ -158,7 +158,7 @@ The CLI reads `starter.json` once and deletes it from the generated project, so 
 
 ## CI
 
-`.github/workflows/cli.yml` runs `pnpm test` and `pnpm run check` on CLI changes. `.github/workflows/template.yml` runs for template changes and CLI changes. The `next-payload` job scaffolds `templates/next-payload` into a temporary directory with `--from`, installs dependencies, runs `generate:types`, lint and build against a PostgreSQL service. The `laravel` job scaffolds `templates/laravel-react`, installs dependencies, runs key generation, migrations and seeds against a MySQL service, then runs `composer ci:check` and the production build. Path filters cover both template folders; CLI changes trigger both jobs.
+`.github/workflows/cli.yml` runs `pnpm test` and `pnpm run check` on CLI changes. `.github/workflows/template.yml` runs for template changes and CLI changes. The `next-payload` job scaffolds `templates/next-payload` into a temporary directory with `--from`, installs dependencies, runs `generate:types`, lint and build against a PostgreSQL service. The `laravel` job scaffolds `templates/laravel-react`, installs dependencies, runs key generation, migrations and seeds against a MySQL service, runs the production build (which generates Wayfinder route files), then runs `composer ci:check`. Path filters cover both template folders; CLI changes trigger both jobs.
 
 ## Design rule
 
