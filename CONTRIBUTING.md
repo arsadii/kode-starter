@@ -3,35 +3,49 @@
 ## Layout
 
 ```
-bin/create-kode.js   shebang, Node version guard, imports src/index.js
-src/index.js         prompts, flags, outro
-src/args.js          argument parsing (no dependencies)
-src/lib.js           pure helpers: slugs, tokens, env, ports, registry
-src/scaffold.js      the pipeline: fetch, manifest, rewrite, env, install, setup, docker, git
-templates.json       the registry that ships with the package
-test/                node:test, no test framework
+bin/create-kode.js       shebang, Node version guard, imports src/index.js
+src/index.js             prompts, flags, outro
+src/args.js              argument parsing (no dependencies)
+src/lib.js               pure helpers: slugs, tokens, env, ports, registry
+src/scaffold.js          the pipeline: fetch, manifest, rewrite, env, install, setup, docker, git
+templates.json           the registry that ships with the package
+templates/<id>/          standalone starter templates (templates/next-payload, templates/laravel-react)
+test/                    node:test, no test framework
 ```
 
 No build step. Plain ESM, run directly — keep it that way, it is why `pnpm create` starts instantly.
+
+Each template in `templates/` stays standalone. Keep its own `package.json`, `pnpm-lock.yaml` and `pnpm-workspace.yaml`. Do not add a root workspace for templates. The npm package only ships the CLI files listed in `package.json` `files`, so `templates/` is not published.
 
 ## Local development
 
 ```bash
 pnpm install
 node bin/create-kode.js --list
-node bin/create-kode.js acme --from ../kode-starter-payload-next --yes --no-docker
-node bin/create-kode.js acme --from ../kode-starter-laravel-react --template laravel-react --yes --no-docker
+node bin/create-kode.js acme --from templates/next-payload --template next-payload --yes --no-docker
+node bin/create-kode.js acme --from templates/laravel-react --template laravel-react --yes --no-docker
 pnpm test
 pnpm run check
 ```
 
-`--from` copies a local directory and skips `node_modules`, `.next`, `.git`, `.turbo`, `test-results` and `vendor` (PHP). It is the fast loop for template work: no push, no tag, no network.
+`--from` copies a local directory and skips `node_modules`, `.next`, `.git`, `.turbo`, `test-results`, `vendor` (PHP), `.env` and `.scratch`. It is the fast loop for template work: no push, no tag, no network.
+
+Local scaffold smoke test for the Next.js template:
+
+```bash
+node bin/create-kode.js /tmp/next-payload-smoke \
+  --from templates/next-payload \
+  --template next-payload \
+  --yes --no-docker
+```
+
+Then install and build inside the scaffolded directory. The template build needs a reachable PostgreSQL database.
 
 Local scaffold smoke test for the Laravel template:
 
 ```bash
 node bin/create-kode.js /tmp/laravel-smoke \
-  --from ../kode-starter-laravel-react \
+  --from templates/laravel-react \
   --template laravel-react \
   --yes --no-docker
 ```
@@ -40,22 +54,35 @@ That test needs a reachable MySQL server unless you add `--docker`.
 
 ## Adding a template
 
-1. In the template repo, add `starter.json` at the root (contract below).
-2. Make the repo public.
-3. Tag it, for example `v0.1.0`. Pin to tags, never to `main` — someone scaffolding in six months should get the tree you tested.
-4. Add a row to `templates.json`.
-5. Bump the package version and publish a patch. No CLI code changes.
+1. Put the template in `templates/<id>/` in this repository. Keep its own lockfile and workspace file; do not add it to a root workspace.
+2. Add `starter.json` at the root of the template (contract below).
+3. Remove local-only files (`.env`, build outputs, `node_modules`) before committing.
+4. Commit and merge the template to `main`.
+5. Tag the release at the monorepo root with the template id, for example `next-payload-v0.1.4` or `laravel-react-v0.1.1`. The `<id>-vX.Y.Z` format keeps tags for different templates apart. Pin to tags, never to `main` — someone scaffolding in six months should get the tree you tested.
+6. Add a row to `templates.json`.
+7. Bump the package version and publish a patch. No CLI code changes.
+
+To import an existing standalone template repository with its history:
+
+```bash
+git remote add tpl <template-repo-url>
+git fetch --no-tags tpl
+git subtree add --prefix=templates/<id> tpl <tag-commit-sha>
+git remote remove tpl
+```
+
+Fetch without tags to avoid tag collisions. Change `starter.json` references from the old repository name to `arsadii/kode-starter`, and keep `replace` in sync so scaffolded output does not mention the template repository.
 
 ```json
 {
-  "id": "laravel-react",
-  "name": "Laravel + React",
-  "repo": "arsadii/starter-laravel-react",
-  "ref": "v0.1.0"
+  "id": "next-payload",
+  "name": "Next.js + Payload + Clerk",
+  "repo": "arsadii/kode-starter/templates/next-payload",
+  "ref": "next-payload-v0.1.4"
 }
 ```
 
-`ref` must exist on the template repo. A missing tag fails the fetch loudly instead of silently shipping `main`, so push the tag before publishing a package that points at it.
+`repo` is the `giget` source path inside the monorepo. `ref` must exist in `arsadii/kode-starter`. A missing tag fails the fetch loudly instead of silently shipping `main`, so push the tag before publishing a package that points at it.
 
 ## The `starter.json` contract
 
@@ -70,7 +97,7 @@ That test needs a reachable MySQL server unless you add `--docker`.
   },
   "rewrite": [".env.example", "docker-compose.yml"],
   "replace": {
-    "arsadii/starter-laravel-react": "this repository"
+    "arsadii/kode-starter": "this repository"
   },
   "envSource": ".env.example",
   "env": [
@@ -129,6 +156,10 @@ The CLI reads `starter.json` once and deletes it from the generated project, so 
 - If the template is not a pnpm project, set `packageManager` in its `package.json`. The CLI reads it first, then falls back to the invoker.
 - Keep stack-specific install and setup steps in `install` and `setup`; do not add template-id branches to the CLI.
 
+## CI
+
+`.github/workflows/cli.yml` runs `pnpm test` and `pnpm run check` on CLI changes. `.github/workflows/template.yml` runs for template changes and CLI changes. The `next-payload` job scaffolds `templates/next-payload` into a temporary directory with `--from`, installs dependencies, runs `generate:types`, lint and build against a PostgreSQL service. The `laravel` job scaffolds `templates/laravel-react`, installs dependencies, runs key generation, migrations and seeds against a MySQL service, runs the production build (which generates Wayfinder route files), then runs `composer ci:check`. Path filters cover both template folders; CLI changes trigger both jobs.
+
 ## Design rule
 
 Anything stack-specific belongs in `starter.json`. If you are about to write `if (entry.id === "...")`, stop and put it in the manifest instead.
@@ -139,12 +170,12 @@ The Docker Compose and git steps stay in the CLI. Database engine choice comes f
 
 ```bash
 pnpm test
-node bin/create-kode.js /tmp/acme --from ../kode-starter-payload-next --template next-payload --yes --no-docker
+node bin/create-kode.js /tmp/acme --from templates/next-payload --template next-payload --yes --no-docker
 npm pack --dry-run
 npm publish --access public
 cd /tmp && rm -rf smoke && pnpm create kode smoke --yes
 ```
 
-Release prerequisites for `laravel-react`: the `arsadii/starter-laravel-react` repository and its `v0.1.0` tag must be pushed to GitHub before remote scaffolding uses the pinned registry ref. Until then, verify with `--from ../kode-starter-laravel-react`.
+Release prerequisites: push the pinned tags `next-payload-v0.1.4` and `laravel-react-v0.1.1` at the monorepo root before remote scaffolding uses the registry refs. Until then, verify with `--from templates/next-payload` or `--from templates/laravel-react`.
 
-Test from the tarball, not the checkout. A missing `files` entry (`templates.json`, `src/`) only shows up there. Keep `CONTRIBUTING.md`, `README.md` and `LICENSE` in `files` so the package is self-describing.
+Test from the tarball, not the checkout. A missing `files` entry (`templates.json`, `src/`) only shows up there. Keep `CONTRIBUTING.md`, `README.md` and `LICENSE` in `files` so the package is self-describing. Check that `npm pack --dry-run` does not include `templates/`.

@@ -78,11 +78,13 @@ test("package manager precedence", () => {
 test("registry includes the laravel template after next-payload", () => {
   const templates = loadRegistry()
   assert.equal(templates[0].id, "next-payload")
+  assert.equal(templates[0].repo, "arsadii/kode-starter/templates/next-payload")
+  assert.equal(templates[0].ref, "next-payload-v0.1.4")
   const laravel = templates.find((template) => template.id === "laravel-react")
   assert.ok(laravel)
   assert.equal(laravel.name, "Laravel + React")
-  assert.equal(laravel.repo, "arsadii/starter-laravel-react")
-  assert.equal(laravel.ref, "v0.1.0")
+  assert.equal(laravel.repo, "arsadii/kode-starter/templates/laravel-react")
+  assert.equal(laravel.ref, "laravel-react-v0.1.1")
 })
 
 test("--list prints both templates", () => {

@@ -8,7 +8,7 @@ import { scaffold } from "../src/scaffold.js"
 const entry = {
   id: "next-payload",
   name: "Next.js + Payload + Clerk",
-  repo: "arsadii/starter-next-payload",
+  repo: "arsadii/kode-starter/templates/next-payload",
   ref: "v0.1.0",
 }
 
@@ -51,7 +51,7 @@ test("scaffold applies the manifest and strips starter.json", async () => {
       JSON.stringify({
         id: "next-payload",
         rewrite: ["README.md", "AGENTS.md"],
-        replace: { "`arsadii/starter-next-payload`": "this repository" },
+        replace: { "`arsadii/kode-starter`": "this repository" },
         exclude: ["docs/agents"],
         env: [
           { key: "APP_SLUG", value: "__APP_SLUG__" },
@@ -62,7 +62,7 @@ test("scaffold applies the manifest and strips starter.json", async () => {
     await fs.writeFile(path.join(template, "README.md"), "# __APP_NAME__\n")
     await fs.writeFile(
       path.join(template, "AGENTS.md"),
-      "Issues live in GitHub Issues for `arsadii/starter-next-payload` and are managed with `gh`.\n",
+      "Issues live in GitHub Issues for `arsadii/kode-starter` and are managed with `gh`.\n",
     )
     await fs.mkdir(path.join(template, "docs", "agents"), { recursive: true })
     await fs.writeFile(path.join(template, "docs", "agents", "issue-tracker.md"), "# issues\n")

@@ -226,13 +226,17 @@ export async function scaffold({ entry, dir, flags, interactive }) {
 
     const pkgFile = path.join(staging, "package.json")
     let pkg
+    let rawPkg
     try {
-      pkg = JSON.parse(await fs.readFile(pkgFile, "utf8"))
+      rawPkg = await fs.readFile(pkgFile, "utf8")
+      pkg = JSON.parse(rawPkg)
     } catch (err) {
       throw new Error("Template has no usable package.json: " + err.message)
     }
     pkg.name = slug
-    await fs.writeFile(pkgFile, JSON.stringify(pkg, null, 2) + "\n")
+    const indentMatch = rawPkg.match(/^([\t ]+)"/m)
+    const indent = indentMatch ? indentMatch[1] : 2
+    await fs.writeFile(pkgFile, JSON.stringify(pkg, null, indent) + "\n")
 
     const envEntries = []
     const missing = []

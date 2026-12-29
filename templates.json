@@ -3,14 +3,14 @@
     {
       "id": "next-payload",
       "name": "Next.js + Payload + Clerk",
-      "repo": "arsadii/starter-next-payload",
-      "ref": "v0.1.3"
+      "repo": "arsadii/kode-starter/templates/next-payload",
+      "ref": "next-payload-v0.1.4"
     },
     {
       "id": "laravel-react",
       "name": "Laravel + React",
-      "repo": "arsadii/starter-laravel-react",
-      "ref": "v0.1.0"
+      "repo": "arsadii/kode-starter/templates/laravel-react",
+      "ref": "laravel-react-v0.1.1"
     }
   ]
 }
