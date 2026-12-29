@@ -19,7 +19,7 @@ import {
 
 const run = promisify(execFile)
 
-const SKIP_DIRS = ["node_modules", ".next", ".git", "test-results", ".turbo", ".vercel", "vendor"]
+const SKIP_DIRS = ["node_modules", ".next", ".git", "test-results", ".turbo", ".vercel", "vendor", ".scratch"]
 const MAX_BUFFER = 1024 * 1024 * 64
 
 export class Cancelled extends Error {
@@ -30,7 +30,11 @@ export class Cancelled extends Error {
 }
 
 function shouldSkip(source) {
-  return source.split(path.sep).some((part) => SKIP_DIRS.includes(part))
+  const parts = source.split(path.sep)
+  if (parts.some((part) => SKIP_DIRS.includes(part))) return true
+  if (parts[parts.length - 1] === ".env") return true
+  const normalized = parts.join("/")
+  return normalized.endsWith("/public/build") || normalized.includes("/public/build/")
 }
 
 function firstLine(err) {
@@ -223,8 +227,9 @@ export async function scaffold({ entry, dir, flags, interactive }) {
 
   for (const desc of manifest.env || []) {
     let value = resolveEnvValue(desc, ctx)
+    const fixed = desc.value !== undefined || desc.template !== undefined
 
-    if (!value && interactive) {
+    if (!fixed && !value && interactive) {
       const answer = desc.secret
         ? await p.password({ message: desc.prompt || desc.key })
         : await p.text({
@@ -233,6 +238,11 @@ export async function scaffold({ entry, dir, flags, interactive }) {
           })
       if (p.isCancel(answer)) throw new Cancelled()
       value = String(answer || "").trim()
+    }
+
+    if (fixed) {
+      envEntries.push([desc.key, value ?? ""])
+      continue
     }
 
     if (!value) {

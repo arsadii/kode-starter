@@ -338,7 +338,7 @@ test("postgres docker scaffold probes a port and starts postgres", async () => {
   })
 })
 
-test("local --from copies skip vendor and node_modules", async () => {
+test("local --from copies skip vendor, node_modules, env, and scratch", async () => {
   await withFixture(async (root) => {
     const template = await makeTemplate(root)
     const target = path.join(root, "acme")
@@ -346,7 +346,13 @@ test("local --from copies skip vendor and node_modules", async () => {
     await fs.writeFile(path.join(template, "vendor", "pkg", "file.php"), "<?php\n")
     await fs.mkdir(path.join(template, "node_modules", "pkg"), { recursive: true })
     await fs.writeFile(path.join(template, "node_modules", "pkg", "index.js"), "\n")
-    await fs.writeFile(path.join(template, "starter.json"), JSON.stringify({}))
+    await fs.mkdir(path.join(template, ".scratch"), { recursive: true })
+    await fs.writeFile(path.join(template, ".scratch", "ticket.md"), "# ticket\n")
+    await fs.mkdir(path.join(template, "public", "build"), { recursive: true })
+    await fs.writeFile(path.join(template, "public", "build", "app.js"), "\n")
+    await fs.writeFile(path.join(template, ".env"), "SECRET=source\n")
+    await fs.writeFile(path.join(template, ".env.example"), "SECRET=\n")
+    await fs.writeFile(path.join(template, "starter.json"), JSON.stringify({ env: [{ key: "SECRET", value: "generated" }] }))
 
     await scaffold({
       entry,
@@ -357,6 +363,10 @@ test("local --from copies skip vendor and node_modules", async () => {
 
     await assert.rejects(fs.access(path.join(target, "vendor")), { code: "ENOENT" })
     await assert.rejects(fs.access(path.join(target, "node_modules")), { code: "ENOENT" })
+    await assert.rejects(fs.access(path.join(target, ".scratch")), { code: "ENOENT" })
+    await assert.rejects(fs.access(path.join(target, "public", "build")), { code: "ENOENT" })
+    assert.equal(await fs.readFile(path.join(target, ".env"), "utf8"), "SECRET=generated\n")
+    assert.equal(await fs.readFile(path.join(target, ".env.example"), "utf8"), "SECRET=\n")
   })
 })
 
