@@ -38,6 +38,7 @@ class HandleInertiaRequests extends Middleware
         return [
             ...parent::share($request),
             'name' => config('app.name'),
+            'googleClientId' => config('services.google.client_id'),
             'auth' => [
                 'user' => $request->user(),
             ],
