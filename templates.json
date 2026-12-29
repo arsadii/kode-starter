@@ -9,8 +9,8 @@
     {
       "id": "laravel-react",
       "name": "Laravel + React",
-      "repo": "arsadii/starter-laravel-react",
-      "ref": "v0.1.0"
+      "repo": "arsadii/kode-starter/templates/laravel-react",
+      "ref": "laravel-react-v0.1.1"
     }
   ]
 }

@@ -9,7 +9,7 @@ src/args.js              argument parsing (no dependencies)
 src/lib.js               pure helpers: slugs, tokens, env, ports, registry
 src/scaffold.js          the pipeline: fetch, manifest, rewrite, env, install, setup, docker, git
 templates.json           the registry that ships with the package
-templates/<id>/          standalone starter templates (for example templates/next-payload)
+templates/<id>/          standalone starter templates (templates/next-payload, templates/laravel-react)
 test/                    node:test, no test framework
 ```
 
@@ -23,7 +23,7 @@ Each template in `templates/` stays standalone. Keep its own `package.json`, `pn
 pnpm install
 node bin/create-kode.js --list
 node bin/create-kode.js acme --from templates/next-payload --template next-payload --yes --no-docker
-node bin/create-kode.js acme --from ../kode-starter-laravel-react --template laravel-react --yes --no-docker
+node bin/create-kode.js acme --from templates/laravel-react --template laravel-react --yes --no-docker
 pnpm test
 pnpm run check
 ```
@@ -45,7 +45,7 @@ Local scaffold smoke test for the Laravel template:
 
 ```bash
 node bin/create-kode.js /tmp/laravel-smoke \
-  --from ../kode-starter-laravel-react \
+  --from templates/laravel-react \
   --template laravel-react \
   --yes --no-docker
 ```
@@ -58,7 +58,7 @@ That test needs a reachable MySQL server unless you add `--docker`.
 2. Add `starter.json` at the root of the template (contract below).
 3. Remove local-only files (`.env`, build outputs, `node_modules`) before committing.
 4. Commit and merge the template to `main`.
-5. Tag the release at the monorepo root with the template id, for example `next-payload-v0.1.4` or `laravel-react-v0.1.0`. The `<id>-vX.Y.Z` format keeps tags for different templates apart. Pin to tags, never to `main` — someone scaffolding in six months should get the tree you tested.
+5. Tag the release at the monorepo root with the template id, for example `next-payload-v0.1.4` or `laravel-react-v0.1.1`. The `<id>-vX.Y.Z` format keeps tags for different templates apart. Pin to tags, never to `main` — someone scaffolding in six months should get the tree you tested.
 6. Add a row to `templates.json`.
 7. Bump the package version and publish a patch. No CLI code changes.
 
@@ -97,7 +97,7 @@ Fetch without tags to avoid tag collisions. Change `starter.json` references fro
   },
   "rewrite": [".env.example", "docker-compose.yml"],
   "replace": {
-    "arsadii/starter-laravel-react": "this repository"
+    "arsadii/kode-starter": "this repository"
   },
   "envSource": ".env.example",
   "env": [
@@ -158,7 +158,7 @@ The CLI reads `starter.json` once and deletes it from the generated project, so 
 
 ## CI
 
-`.github/workflows/cli.yml` runs `pnpm test` and `pnpm run check` on CLI changes. `.github/workflows/template.yml` runs for template changes and CLI changes: it scaffolds `templates/next-payload` into a temporary directory with `--from`, installs dependencies, runs `generate:types`, lint and build against a PostgreSQL service. Path filters are per folder; CLI changes trigger both jobs.
+`.github/workflows/cli.yml` runs `pnpm test` and `pnpm run check` on CLI changes. `.github/workflows/template.yml` runs for template changes and CLI changes. The `next-payload` job scaffolds `templates/next-payload` into a temporary directory with `--from`, installs dependencies, runs `generate:types`, lint and build against a PostgreSQL service. The `laravel` job scaffolds `templates/laravel-react`, installs dependencies, runs key generation, migrations and seeds against a MySQL service, then runs `composer ci:check` and the production build. Path filters cover both template folders; CLI changes trigger both jobs.
 
 ## Design rule
 
@@ -176,6 +176,6 @@ npm publish --access public
 cd /tmp && rm -rf smoke && pnpm create kode smoke --yes
 ```
 
-Release prerequisites for `laravel-react`: the `arsadii/starter-laravel-react` repository and its `v0.1.0` tag must be pushed to GitHub before remote scaffolding uses the pinned registry ref. Until then, verify with `--from ../kode-starter-laravel-react`.
+Release prerequisites: push the pinned tags `next-payload-v0.1.4` and `laravel-react-v0.1.1` at the monorepo root before remote scaffolding uses the registry refs. Until then, verify with `--from templates/next-payload` or `--from templates/laravel-react`.
 
 Test from the tarball, not the checkout. A missing `files` entry (`templates.json`, `src/`) only shows up there. Keep `CONTRIBUTING.md`, `README.md` and `LICENSE` in `files` so the package is self-describing. Check that `npm pack --dry-run` does not include `templates/`.

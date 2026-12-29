@@ -10,7 +10,7 @@
     },
     "rewrite": [".env.example", "docker-compose.yml"],
     "replace": {
-        "arsadii/starter-laravel-react": "this repository"
+        "arsadii/kode-starter": "this repository"
     },
     "envSource": ".env.example",
     "env": [

@@ -83,8 +83,8 @@ test("registry includes the laravel template after next-payload", () => {
   const laravel = templates.find((template) => template.id === "laravel-react")
   assert.ok(laravel)
   assert.equal(laravel.name, "Laravel + React")
-  assert.equal(laravel.repo, "arsadii/starter-laravel-react")
-  assert.equal(laravel.ref, "v0.1.0")
+  assert.equal(laravel.repo, "arsadii/kode-starter/templates/laravel-react")
+  assert.equal(laravel.ref, "laravel-react-v0.1.1")
 })
 
 test("--list prints both templates", () => {
