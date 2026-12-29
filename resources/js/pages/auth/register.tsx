@@ -2,6 +2,7 @@ import { Form, Head } from '@inertiajs/react';
 import InputError from '@/components/input-error';
 import PasswordInput from '@/components/password-input';
 import TextLink from '@/components/text-link';
+import GoogleSignInButton from '@/components/google-sign-in';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -17,6 +18,7 @@ export default function Register({ passwordRules }: Props) {
     return (
         <>
             <Head title="Register" />
+            <GoogleSignInButton />
             <Form
                 {...store.form()}
                 resetOnSuccess={['password', 'password_confirmation']}
