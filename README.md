@@ -1,6 +1,9 @@
 # create-kode
 
-Scaffold a Kode starter in one command: a Next.js App Router site, Payload CMS, optional Clerk auth, a mocked dashboard and a design-system catalog.
+Scaffold a Kode starter in one command. Two stacks are available:
+
+- **Next.js + Payload + Clerk** — App Router marketing site, optional Clerk auth, a mocked dashboard and a design-system catalog.
+- **Laravel + React** — Laravel Fortify auth, optional Google sign-in, a mocked dashboard and a Base UI design-system catalog.
 
 ```bash
 pnpm create kode
@@ -22,25 +25,51 @@ cd my-app
 pnpm dev
 ```
 
-You answer three things: which stack, where to put it, and any optional API keys. The rest is automatic: download a pinned template, generate `.env`, install dependencies, and make the first commit. Pass `--docker` to also start Postgres.
+You answer a few things: which stack, where to put it, and any optional API keys. The rest is automatic: download a pinned template, generate `.env`, install dependencies, run the template's setup steps, and make the first commit. Pass `--docker` to also start the template database.
+
+Choose the Laravel stack directly:
+
+```bash
+pnpm create kode my-app --template laravel-react
+```
 
 ## Requirements
 
 | | |
 | --- | --- |
 | Node.js | 22 or newer |
+| PHP 8.3 and Composer 2 | required for `laravel-react` |
+| pnpm, npm, yarn or bun | required for dependencies |
+| MySQL 8 | required for `laravel-react`, unless you use `--docker` or your own server |
 | Docker | optional, only for `--docker` |
-| Package manager | pnpm, npm, yarn or bun |
 
-Postgres is not started by default. Pass `--docker` to run it in Compose, or point `DATABASE_URL` at any Postgres you already run.
+Databases are not started by default. Pass `--docker` to run the template database in Compose (MySQL for `laravel-react`, Postgres for `next-payload`). Without `--docker`, point the template's database settings at a server you already run.
+
+## Templates
+
+| id | name | repo | ref |
+| --- | --- | --- | --- |
+| `next-payload` | Next.js + Payload + Clerk | `arsadii/kode-starter/templates/next-payload` | `next-payload-v0.1.4` |
+| `laravel-react` | Laravel + React | `arsadii/kode-starter/templates/laravel-react` | `laravel-react-v0.1.1` |
+
+The bundled templates live in this repository under `templates/next-payload` and `templates/laravel-react`. Run `pnpm create kode --list` to see the current registry.
 
 ## What you get
+
+### Next.js + Payload + Clerk
 
 - A marketing site in the Next.js App Router.
 - Payload CMS for content, with the admin UI wired up.
 - Clerk authentication, optional and off by default.
 - A dashboard with mocked data, so the app is usable before you have a backend.
 - A design-system catalog for checking components in isolation.
+
+### Laravel + React
+
+- A Kode-branded marketing home and pricing page with Inertia and React.
+- Laravel Fortify authentication with optional Google sign-in.
+- A mocked dashboard with items CRUD and real account settings.
+- A public Base UI design-system catalog.
 
 ## The prompts
 
@@ -49,12 +78,13 @@ Postgres is not started by default. Pass `--docker` to run it in Compose, or poi
 │
 ◇  Which stack?
 │  ● Next.js + Payload + Clerk
+│  ○ Laravel + React
 │
 ◇  Where should we create it?
 │  my-app
 │
-◇  Clerk publishable key (pk_...)
-│  press enter to skip
+◇  Optional keys (press enter to skip)
+│
 └  Done. Next: cd my-app && pnpm dev
 ```
 
@@ -69,20 +99,25 @@ Press enter on optional keys to skip them. Ctrl-C at any prompt leaves nothing b
 | `--ref <git-ref>` | the pinned tag | Use a different tag, branch or commit |
 | `--from <dir>` | none | Copy a local directory instead of fetching |
 | `-y, --yes` | off | No prompts; accept every default |
-| `-f, --force` | off | Replace a non-empty target directory |
+| `-f, --force` | off | Replace a non-empty target directory (never the current directory or its parent) |
 | `--no-install` | install on | Skip dependency installation |
-| `--docker` | off | Start Postgres with `docker compose up` |
+| `--docker` | off | Start the template database with `docker compose up` — MySQL (3306) for `laravel-react`, Postgres (5432) for `next-payload`, each on a free port |
 | `--no-docker` | | Accepted for backward compatibility; does nothing |
 | `--no-git` | git on | Skip `git init` and the first commit |
 | `-l, --list` | | List available templates and their pinned refs |
+
+The template is fetched and prepared in a temporary directory first. If the fetch or any template check fails, the existing target stays untouched. `--force` refuses to replace the current directory or one of its parents, even if that directory is not empty.
 
 Running non-interactively, for scripts and CI:
 
 ```bash
 pnpm create kode acme --template next-payload --yes
+pnpm create kode acme --template laravel-react --yes --no-docker
 ```
 
-## Clerk is optional
+## Optional keys
+
+### Clerk (Next.js stack)
 
 The starter boots with no Clerk keys. Add them to `.env` when you want auth:
 
@@ -93,7 +128,13 @@ CLERK_SECRET_KEY=sk_test_...
 
 Until then, sign-in and the user menu render a placeholder instead of breaking the page. The keys must be real: a dummy value that merely starts with `pk_` passes the app-side shape check and then fails at runtime.
 
+### Google sign-in (Laravel stack)
+
+Leave `GOOGLE_CLIENT_ID` empty to hide the Google button. Set it to a Google OAuth Web client ID to enable Google Identity Services sign-in.
+
 ## After scaffolding
+
+### Next.js + Payload + Clerk
 
 ```bash
 cd my-app
@@ -109,13 +150,35 @@ pnpm dev
 
 With `--docker`, Postgres runs in Docker on a free port the CLI picked, and `.env` matches it. `docker compose ps` shows it; `docker compose down` stops it. Without `--docker`, no container is started; set `DATABASE_URL` in `.env` to your own Postgres.
 
+### Laravel + React
+
+The scaffold writes a complete `.env`, installs Composer and pnpm dependencies, generates `APP_KEY`, and runs migrations and seeds.
+
+```bash
+cd my-app
+composer run dev
+```
+
+| Route | What it is |
+| --- | --- |
+| `/` | Marketing homepage |
+| `/pricing` | Pricing page |
+| `/design-system` | Public component catalog |
+| `/login`, `/register` | Authentication pages |
+| `/dashboard` | Mocked dashboard overview |
+| `/dashboard/items` | Mocked items list and CRUD |
+| `/settings/profile`, `/settings/security`, `/settings/appearance` | Account settings |
+
+With `--docker`, MySQL runs in Docker on a free port the CLI picked, and `.env` and `docker-compose.yml` match it. Without `--docker`, no container is started; start your own MySQL server (default `127.0.0.1:3306`, user `root`, empty password) or update `DB_*` in `.env`. If MySQL is not reachable, start it or edit `.env` before running migrations.
+
 ## Troubleshooting
 
-**`Fetch failed` while downloading.** The pinned tag does not exist on the template repo. Push the tag, pass `--ref main`, or check `templates.json` in the package.
-**Database connection refused.** If you scaffolded with `--docker`, run `docker compose up -d --wait` in the project, then confirm the port in `.env` matches `docker-compose.yml`. Otherwise point `DATABASE_URL` at a running Postgres.
-**Port 5432 already in use.** With `--docker` this is handled: the CLI probes for a free port and writes it to both files. If you moved the project, re-check that they still agree.
+**`Fetch failed` while downloading.** The pinned tag does not exist for the template path. Push the tag, pass `--ref main`, or check `templates.json` in the package.
+**Database connection refused.** If you scaffolded with `--docker`, run `docker compose up -d --wait` in the project, then confirm the port in `.env` matches `docker-compose.yml`. Otherwise start your own database and match the settings in `.env`.
+**Port already in use.** With `--docker` this is handled: the CLI probes for a free port and writes it to the template files. If you moved the project, re-check that they still agree.
 **`pnpm create kode` cannot find the package.** Use `pnpm dlx create-kode@latest` to bypass the cache, or `npm create kode@latest`.
-**Dependencies failed to install.** The scaffold still exists. Run `pnpm install` in the project directory and continue.
+**Dependencies failed to install.** The scaffold still exists. Run the template's install command (`pnpm install`, or `composer install && pnpm install` for Laravel) in the project directory and continue.
+**Migrations failed for Laravel.** Confirm MySQL is reachable with the `DB_*` values in `.env`, then run `php artisan migrate --seed`.
 
 ## Contributing
 

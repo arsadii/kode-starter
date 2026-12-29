@@ -109,7 +109,7 @@ async function main() {
   p.outro(
     pc.green("Done.") +
       " Next: " +
-      pc.cyan("cd " + summary.target + " && " + summary.pm + " dev"),
+      pc.cyan("cd " + summary.target + " && " + summary.dev),
   )
 }
 
