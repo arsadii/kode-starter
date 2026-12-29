@@ -18,7 +18,7 @@ cp .env.example .env
 composer install
 pnpm install
 php artisan key:generate
-# Point DB_* in .env at your MySQL server (default 127.0.0.1:3306, user kode, password secret)
+# Point DB_* in .env at your MySQL server (default 127.0.0.1:3306, user root, empty password)
 php artisan migrate --seed
 pnpm run build
 composer run dev

@@ -8,7 +8,10 @@
         "node": ">=22",
         "mysql": "required"
     },
-    "rewrite": [".env.example", "docker-compose.yml"],
+    "rewrite": [
+        ".env.example",
+        "docker-compose.yml"
+    ],
     "replace": {
         "arsadii/starter-laravel-react": "this repository"
     },
@@ -36,19 +39,22 @@
         },
         {
             "key": "DB_USERNAME",
-            "value": "kode"
+            "value": "root"
         },
         {
             "key": "DB_PASSWORD",
-            "value": "secret"
+            "value": ""
         },
         {
             "key": "GOOGLE_CLIENT_ID",
             "optional": true,
-            "prompt": "Google client ID — enter to skip"
+            "prompt": "Google client ID \u2014 enter to skip"
         }
     ],
-    "install": ["composer install --no-interaction", "pnpm install"],
+    "install": [
+        "composer install --no-interaction",
+        "pnpm install"
+    ],
     "setup": [
         "php artisan key:generate --ansi",
         "php artisan migrate --seed --force"
