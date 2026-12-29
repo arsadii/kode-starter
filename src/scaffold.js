@@ -61,6 +61,11 @@ function applyManifestReplacements(input, manifest, ctx) {
   return next
 }
 
+function isInside(parent, child) {
+  const rel = path.relative(parent, child)
+  return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel))
+}
+
 async function guardTarget({ target, flags, interactive }) {
   if (target === path.parse(target).root || target === os.homedir()) {
     throw new Error("Refusing to scaffold into " + target)
@@ -70,16 +75,21 @@ async function guardTarget({ target, flags, interactive }) {
   try {
     entries = await fs.readdir(target)
   } catch (err) {
-    if (err.code === "ENOENT") return
+    if (err.code === "ENOENT") return { replace: false }
     throw err
   }
 
-  if (entries.filter((entry) => entry !== ".DS_Store").length === 0) return
+  if (entries.filter((entry) => entry !== ".DS_Store").length === 0) return { replace: false }
 
-  if (flags.force) {
-    await fs.rm(target, { recursive: true, force: true })
-    return
+  const targetReal = await fs.realpath(target)
+  const cwdReal = await fs.realpath(process.cwd())
+  if (isInside(targetReal, cwdReal)) {
+    throw new Error(
+      "Refusing to replace " + target + ": it is the current directory or one of its parents.",
+    )
   }
+
+  if (flags.force) return { replace: true }
   if (!interactive) {
     throw new Error(target + " is not empty. Re-run with --force to replace it.")
   }
@@ -89,7 +99,7 @@ async function guardTarget({ target, flags, interactive }) {
     initialValue: false,
   })
   if (p.isCancel(confirmed) || !confirmed) throw new Cancelled()
-  await fs.rm(target, { recursive: true, force: true })
+  return { replace: true }
 }
 
 async function ensureEnvIgnored(target) {
@@ -168,182 +178,192 @@ export async function scaffold({ entry, dir, flags, interactive }) {
   const invalid = validateSlug(slug)
   if (invalid) throw new Error(invalid)
 
-  await guardTarget({ target, flags, interactive })
+  const { replace } = await guardTarget({ target, flags, interactive })
+  const staging = await fs.mkdtemp(path.join(os.tmpdir(), "create-kode-"))
 
-  const source = await fetchTemplate({ entry, flags, target })
-
-  let manifest
   try {
-    manifest = JSON.parse(await fs.readFile(path.join(target, "starter.json"), "utf8"))
-  } catch (err) {
-    if (err.code === "ENOENT") {
-      throw new Error(entry.id + " is not scaffoldable: the template has no starter.json")
-    }
-    throw new Error("starter.json is not valid JSON: " + err.message)
-  }
+    const source = await fetchTemplate({ entry, flags, target: staging })
 
-  // Template-only docs (agent guides, maintainer notes) never belong in the app.
-  await applyExcludes({ target, excludes: manifest.exclude || [] })
-
-  const engine = databaseEngine(manifest)
-  const defaultPort = defaultDatabasePort(engine)
-  const dbPort = engine ? (flags.docker ? await freePort(defaultPort) : defaultPort) : undefined
-  const ctx = {
-    slug,
-    dbPort,
-    postgresPort: engine === "postgres" ? dbPort : undefined,
-  }
-
-  const warnings = []
-
-  for (const rel of manifest.rewrite || []) {
-    const file = path.join(target, rel)
-    let body
+    let manifest
     try {
-      body = await fs.readFile(file, "utf8")
+      manifest = JSON.parse(await fs.readFile(path.join(staging, "starter.json"), "utf8"))
     } catch (err) {
       if (err.code === "ENOENT") {
-        warnings.push(rel + " is listed in starter.json.rewrite but missing from the template")
+        throw new Error(entry.id + " is not scaffoldable: the template has no starter.json")
+      }
+      throw new Error("starter.json is not valid JSON: " + err.message)
+    }
+
+    // Template-only docs (agent guides, maintainer notes) never belong in the app.
+    await applyExcludes({ target: staging, excludes: manifest.exclude || [] })
+
+    const engine = databaseEngine(manifest)
+    const defaultPort = defaultDatabasePort(engine)
+    const dbPort = engine ? (flags.docker ? await freePort(defaultPort) : defaultPort) : undefined
+    const ctx = {
+      slug,
+      dbPort,
+      postgresPort: engine === "postgres" ? dbPort : undefined,
+    }
+
+    const warnings = []
+
+    for (const rel of manifest.rewrite || []) {
+      const file = path.join(staging, rel)
+      let body
+      try {
+        body = await fs.readFile(file, "utf8")
+      } catch (err) {
+        if (err.code === "ENOENT") {
+          warnings.push(rel + " is listed in starter.json.rewrite but missing from the template")
+          continue
+        }
+        throw err
+      }
+      const next = applyManifestReplacements(body, manifest, ctx)
+      if (next !== body) await fs.writeFile(file, next)
+    }
+
+    const pkgFile = path.join(staging, "package.json")
+    let pkg
+    try {
+      pkg = JSON.parse(await fs.readFile(pkgFile, "utf8"))
+    } catch (err) {
+      throw new Error("Template has no usable package.json: " + err.message)
+    }
+    pkg.name = slug
+    await fs.writeFile(pkgFile, JSON.stringify(pkg, null, 2) + "\n")
+
+    const envEntries = []
+    const missing = []
+
+    for (const desc of manifest.env || []) {
+      let value = resolveEnvValue(desc, ctx)
+      const fixed = desc.value !== undefined || desc.template !== undefined
+
+      if (!fixed && !value && interactive) {
+        const answer = desc.secret
+          ? await p.password({ message: desc.prompt || desc.key })
+          : await p.text({
+              message: desc.prompt || desc.key,
+              placeholder: desc.optional ? "press enter to skip" : "",
+            })
+        if (p.isCancel(answer)) throw new Cancelled()
+        value = String(answer || "").trim()
+      }
+
+      if (fixed) {
+        envEntries.push([desc.key, value ?? ""])
         continue
       }
-      throw err
-    }
-    const next = applyManifestReplacements(body, manifest, ctx)
-    if (next !== body) await fs.writeFile(file, next)
-  }
 
-  const pkgFile = path.join(target, "package.json")
-  let pkg
-  try {
-    pkg = JSON.parse(await fs.readFile(pkgFile, "utf8"))
-  } catch (err) {
-    throw new Error("Template has no usable package.json: " + err.message)
-  }
-  pkg.name = slug
-  await fs.writeFile(pkgFile, JSON.stringify(pkg, null, 2) + "\n")
-
-  const envEntries = []
-  const missing = []
-
-  for (const desc of manifest.env || []) {
-    let value = resolveEnvValue(desc, ctx)
-    const fixed = desc.value !== undefined || desc.template !== undefined
-
-    if (!fixed && !value && interactive) {
-      const answer = desc.secret
-        ? await p.password({ message: desc.prompt || desc.key })
-        : await p.text({
-            message: desc.prompt || desc.key,
-            placeholder: desc.optional ? "press enter to skip" : "",
-          })
-      if (p.isCancel(answer)) throw new Cancelled()
-      value = String(answer || "").trim()
+      if (!value) {
+        if (!desc.optional) missing.push(desc.key)
+        continue
+      }
+      envEntries.push([desc.key, value])
     }
 
-    if (fixed) {
-      envEntries.push([desc.key, value ?? ""])
-      continue
+    if (missing.length > 0) {
+      throw new Error("Missing required env values: " + missing.join(", ") + ". Drop --yes to be prompted.")
     }
 
-    if (!value) {
-      if (!desc.optional) missing.push(desc.key)
-      continue
-    }
-    envEntries.push([desc.key, value])
-  }
+    await writeEnvFile({ target: staging, manifest, envEntries, ctx, warnings })
 
-  if (missing.length > 0) {
-    throw new Error("Missing required env values: " + missing.join(", ") + ". Drop --yes to be prompted.")
-  }
+    // starter.json is scaffolding metadata, not part of the generated app. It is
+    // removed before install and git init so it never lands in the first commit.
+    await fs.rm(path.join(staging, "starter.json"), { force: true })
 
-  await writeEnvFile({ target, manifest, envEntries, ctx, warnings })
+    if (replace) await fs.rm(target, { recursive: true, force: true })
+    await fs.mkdir(path.dirname(target), { recursive: true })
+    await fs.cp(staging, target, { recursive: true, force: true })
+    await fs.chmod(path.join(target, ".env"), 0o600)
 
-  // starter.json is scaffolding metadata, not part of the generated app. It is
-  // removed before install and git init so it never lands in the first commit.
-  await fs.rm(path.join(target, "starter.json"), { force: true })
+    const spinner = p.spinner()
+    const pm = detectPackageManager(pkg, process.env.npm_config_user_agent)
 
-  const spinner = p.spinner()
-  const pm = detectPackageManager(pkg, process.env.npm_config_user_agent)
-
-  let installed = false
-  if (flags.install) {
-    const installCommands = Array.isArray(manifest.install) ? manifest.install : []
-    if (installCommands.length > 0) {
-      installed = true
-      for (const command of installCommands) {
-        spinner.start("Running " + pc.dim(command))
+    let installed = false
+    if (flags.install) {
+      const installCommands = Array.isArray(manifest.install) ? manifest.install : []
+      if (installCommands.length > 0) {
+        installed = true
+        for (const command of installCommands) {
+          spinner.start("Running " + pc.dim(command))
+          try {
+            await runShell(command, target)
+            spinner.stop("Ran " + pc.dim(command))
+          } catch (err) {
+            spinner.stop(pc.yellow("Command failed. Run it yourself: " + command))
+            warnings.push(command + ": " + firstLine(err))
+            installed = false
+          }
+        }
+      } else {
+        spinner.start("Installing dependencies with " + pm)
         try {
-          await runShell(command, target)
-          spinner.stop("Ran " + pc.dim(command))
+          await run(pm, ["install"], { cwd: target, maxBuffer: MAX_BUFFER })
+          spinner.stop("Dependencies installed with " + pc.cyan(pm))
+          installed = true
         } catch (err) {
-          spinner.stop(pc.yellow("Command failed. Run it yourself: " + command))
-          warnings.push(command + ": " + firstLine(err))
-          installed = false
+          spinner.stop(pc.yellow("Install failed. Run " + pm + " install yourself."))
+          warnings.push(pm + " install: " + firstLine(err))
         }
       }
-    } else {
-      spinner.start("Installing dependencies with " + pm)
+    }
+
+    for (const command of Array.isArray(manifest.setup) ? manifest.setup : []) {
+      spinner.start("Running setup: " + pc.dim(command))
       try {
-        await run(pm, ["install"], { cwd: target, maxBuffer: MAX_BUFFER })
-        spinner.stop("Dependencies installed with " + pc.cyan(pm))
-        installed = true
+        await runShell(command, target)
+        spinner.stop("Ran setup: " + pc.dim(command))
       } catch (err) {
-        spinner.stop(pc.yellow("Install failed. Run " + pm + " install yourself."))
-        warnings.push(pm + " install: " + firstLine(err))
+        spinner.stop(pc.yellow("Setup failed. Run it yourself: " + command))
+        warnings.push(command + ": " + firstLine(err))
       }
     }
-  }
 
-  for (const command of Array.isArray(manifest.setup) ? manifest.setup : []) {
-    spinner.start("Running setup: " + pc.dim(command))
-    try {
-      await runShell(command, target)
-      spinner.stop("Ran setup: " + pc.dim(command))
-    } catch (err) {
-      spinner.stop(pc.yellow("Setup failed. Run it yourself: " + command))
-      warnings.push(command + ": " + firstLine(err))
+    let docker = false
+    if (flags.docker && engine) {
+      const label = engine === "mysql" ? "MySQL" : "Postgres"
+      spinner.start("Starting " + label + " with docker compose")
+      try {
+        await run("docker", ["compose", "up", "-d", "--wait"], { cwd: target, maxBuffer: 1024 * 1024 * 16 })
+        spinner.stop(label + " is up on port " + pc.cyan(String(dbPort)))
+        docker = true
+      } catch (err) {
+        spinner.stop(pc.yellow("docker compose failed. Start the database yourself."))
+        warnings.push("docker compose: " + firstLine(err))
+      }
     }
-  }
 
-  let docker = false
-  if (flags.docker && engine) {
-    const label = engine === "mysql" ? "MySQL" : "Postgres"
-    spinner.start("Starting " + label + " with docker compose")
-    try {
-      await run("docker", ["compose", "up", "-d", "--wait"], { cwd: target, maxBuffer: 1024 * 1024 * 16 })
-      spinner.stop(label + " is up on port " + pc.cyan(String(dbPort)))
-      docker = true
-    } catch (err) {
-      spinner.stop(pc.yellow("docker compose failed. Start the database yourself."))
-      warnings.push("docker compose: " + firstLine(err))
+    let git = false
+    if (flags.git) {
+      try {
+        await run("git", ["init", "-b", "main"], { cwd: target })
+        await ensureEnvIgnored(target)
+        await run("git", ["add", "-A"], { cwd: target })
+        await run("git", ["commit", "-m", "chore: scaffold from create-kode"], { cwd: target })
+        git = true
+      } catch (err) {
+        warnings.push("git: " + firstLine(err))
+      }
     }
-  }
 
-  let git = false
-  if (flags.git) {
-    try {
-      await run("git", ["init", "-b", "main"], { cwd: target })
-      await ensureEnvIgnored(target)
-      await run("git", ["add", "-A"], { cwd: target })
-      await run("git", ["commit", "-m", "chore: scaffold from create-kode"], { cwd: target })
-      git = true
-    } catch (err) {
-      warnings.push("git: " + firstLine(err))
+    return {
+      target,
+      slug,
+      source,
+      pm,
+      installed,
+      docker,
+      git,
+      engine,
+      databasePort: dbPort,
+      dev: manifest.dev || pm + " dev",
+      needsPostgres: engine === "postgres",
+      warnings,
     }
-  }
-
-  return {
-    target,
-    slug,
-    source,
-    pm,
-    installed,
-    docker,
-    git,
-    engine,
-    databasePort: dbPort,
-    dev: manifest.dev || pm + " dev",
-    needsPostgres: engine === "postgres",
-    warnings,
+  } finally {
+    await fs.rm(staging, { recursive: true, force: true })
   }
 }

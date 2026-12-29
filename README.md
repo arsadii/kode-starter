@@ -99,12 +99,14 @@ Press enter on optional keys to skip them. Ctrl-C at any prompt leaves nothing b
 | `--ref <git-ref>` | the pinned tag | Use a different tag, branch or commit |
 | `--from <dir>` | none | Copy a local directory instead of fetching |
 | `-y, --yes` | off | No prompts; accept every default |
-| `-f, --force` | off | Replace a non-empty target directory |
+| `-f, --force` | off | Replace a non-empty target directory (never the current directory or its parent) |
 | `--no-install` | install on | Skip dependency installation |
 | `--docker` | off | Start the template database with `docker compose up` — MySQL (3306) for `laravel-react`, Postgres (5432) for `next-payload`, each on a free port |
 | `--no-docker` | | Accepted for backward compatibility; does nothing |
 | `--no-git` | git on | Skip `git init` and the first commit |
 | `-l, --list` | | List available templates and their pinned refs |
+
+The template is fetched and prepared in a temporary directory first. If the fetch or any template check fails, the existing target stays untouched. `--force` refuses to replace the current directory or one of its parents, even if that directory is not empty.
 
 Running non-interactively, for scripts and CI:
 
