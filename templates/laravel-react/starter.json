@@ -1,0 +1,57 @@
+{
+    "id": "laravel-react",
+    "name": "Laravel + React",
+    "description": "Kode-branded marketing site, Laravel Fortify auth, optional Google sign-in, a mocked dashboard, and a public Base UI design-system catalog.",
+    "requires": {
+        "php": ">=8.3",
+        "composer": ">=2",
+        "node": ">=22",
+        "mysql": "required"
+    },
+    "rewrite": [".env.example", "docker-compose.yml"],
+    "replace": {
+        "arsadii/starter-laravel-react": "this repository"
+    },
+    "envSource": ".env.example",
+    "env": [
+        {
+            "key": "APP_NAME",
+            "value": "__APP_NAME__"
+        },
+        {
+            "key": "DB_CONNECTION",
+            "value": "mysql"
+        },
+        {
+            "key": "DB_HOST",
+            "value": "127.0.0.1"
+        },
+        {
+            "key": "DB_PORT",
+            "template": "__DB_PORT__"
+        },
+        {
+            "key": "DB_DATABASE",
+            "template": "__APP_SLUG__"
+        },
+        {
+            "key": "DB_USERNAME",
+            "value": "root"
+        },
+        {
+            "key": "DB_PASSWORD",
+            "value": ""
+        },
+        {
+            "key": "GOOGLE_CLIENT_ID",
+            "optional": true,
+            "prompt": "Google client ID \u2014 enter to skip"
+        }
+    ],
+    "install": ["composer install --no-interaction", "pnpm install"],
+    "setup": [
+        "php artisan key:generate --ansi",
+        "php artisan migrate --seed --force"
+    ],
+    "dev": "composer run dev"
+}
