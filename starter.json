@@ -8,10 +8,7 @@
         "node": ">=22",
         "mysql": "required"
     },
-    "rewrite": [
-        ".env.example",
-        "docker-compose.yml"
-    ],
+    "rewrite": [".env.example", "docker-compose.yml"],
     "replace": {
         "arsadii/starter-laravel-react": "this repository"
     },
@@ -51,10 +48,7 @@
             "prompt": "Google client ID \u2014 enter to skip"
         }
     ],
-    "install": [
-        "composer install --no-interaction",
-        "pnpm install"
-    ],
+    "install": ["composer install --no-interaction", "pnpm install"],
     "setup": [
         "php artisan key:generate --ansi",
         "php artisan migrate --seed --force"
