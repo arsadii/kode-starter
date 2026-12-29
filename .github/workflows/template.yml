@@ -1,0 +1,74 @@
+name: Template
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "templates/next-payload/**"
+      - "bin/**"
+      - "src/**"
+      - "test/**"
+      - "templates.json"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/template.yml"
+  pull_request:
+    paths:
+      - "templates/next-payload/**"
+      - "bin/**"
+      - "src/**"
+      - "test/**"
+      - "templates.json"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/template.yml"
+
+jobs:
+  template:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/ci
+      PAYLOAD_SECRET: ci-payload-secret
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install CLI dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Scaffold next-payload
+        run: >-
+          node bin/create-kode.js "$RUNNER_TEMP/ci"
+          --template next-payload
+          --from templates/next-payload
+          --yes --no-docker --no-install --no-git
+      - name: Install template dependencies
+        working-directory: ${{ runner.temp }}/ci
+        run: pnpm install --frozen-lockfile
+      - name: Generate Payload types
+        working-directory: ${{ runner.temp }}/ci
+        run: pnpm generate:types
+      - name: Lint
+        working-directory: ${{ runner.temp }}/ci
+        run: pnpm lint
+      - name: Build
+        working-directory: ${{ runner.temp }}/ci
+        run: pnpm build
