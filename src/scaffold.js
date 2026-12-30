@@ -146,6 +146,52 @@ async function fetchTemplate({ entry, flags, target }) {
   }
 }
 
+async function resolveChoices(manifest, interactive) {
+  const chosen = {}
+
+  for (const choice of manifest.choices || []) {
+    if (!choice.key) throw new Error("starter.json: every choice needs a key")
+    const options = Array.isArray(choice.options) ? choice.options : []
+    if (options.length === 0) {
+      throw new Error('starter.json: choice "' + choice.key + '" has no options')
+    }
+
+    const defaultValue = choice.default ?? options[0].value
+    if (!options.some((option) => option.value === defaultValue)) {
+      throw new Error(
+        'starter.json: default "' +
+          defaultValue +
+          '" for choice "' +
+          choice.key +
+          '" is not an option',
+      )
+    }
+
+    let value = defaultValue
+    if (interactive) {
+      const answer = await p.select({
+        message: choice.prompt || choice.key,
+        initialValue: defaultValue,
+        options: options.map((option) => ({
+          value: option.value,
+          label: option.label || option.value,
+          hint: option.hint,
+        })),
+      })
+      if (p.isCancel(answer)) throw new Cancelled()
+      value = answer
+    }
+    chosen[choice.key] = value
+  }
+
+  return chosen
+}
+
+function envMatchesChoice(desc, chosen) {
+  if (!desc.when) return true
+  return Object.entries(desc.when).every(([key, expected]) => chosen[key] === expected)
+}
+
 async function writeEnvFile({ target, manifest, envEntries, ctx, warnings }) {
   const envFile = path.join(target, ".env")
   const envSource = manifest.envSource
@@ -238,10 +284,14 @@ export async function scaffold({ entry, dir, flags, interactive }) {
     const indent = indentMatch ? indentMatch[1] : 2
     await fs.writeFile(pkgFile, JSON.stringify(pkg, null, indent) + "\n")
 
+    const chosen = await resolveChoices(manifest, interactive)
+
     const envEntries = []
     const missing = []
 
     for (const desc of manifest.env || []) {
+      if (!envMatchesChoice(desc, chosen)) continue
+
       let value = resolveEnvValue(desc, ctx)
       const fixed = desc.value !== undefined || desc.template !== undefined
 

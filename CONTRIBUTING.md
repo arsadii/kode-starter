@@ -100,6 +100,17 @@ Fetch without tags to avoid tag collisions. Change `starter.json` references fro
     "arsadii/kode-starter": "this repository"
   },
   "envSource": ".env.example",
+  "choices": [
+    {
+      "key": "analytics",
+      "prompt": "Analytics",
+      "default": "posthog",
+      "options": [
+        { "value": "posthog", "label": "PostHog", "hint": "page views and session replay" },
+        { "value": "none", "label": "Skip" }
+      ]
+    }
+  ],
   "env": [
     { "key": "APP_NAME", "value": "__APP_NAME__" },
     { "key": "DB_CONNECTION", "value": "mysql" },
@@ -107,7 +118,13 @@ Fetch without tags to avoid tag collisions. Change `starter.json` references fro
     { "key": "DB_DATABASE", "template": "__APP_SLUG__" },
     { "key": "DB_USERNAME", "value": "root" },
     { "key": "DB_PASSWORD", "value": "" },
-    { "key": "GOOGLE_CLIENT_ID", "optional": true, "prompt": "Google client ID — enter to skip" }
+    { "key": "GOOGLE_CLIENT_ID", "optional": true, "prompt": "Google client ID — enter to skip" },
+    {
+      "key": "VITE_POSTHOG_PROJECT_TOKEN",
+      "optional": true,
+      "when": { "analytics": "posthog" },
+      "prompt": "PostHog project token — enter to skip"
+    }
   ],
   "install": ["composer install --no-interaction", "pnpm install"],
   "setup": ["php artisan key:generate --ansi", "php artisan migrate --seed --force"],
@@ -125,6 +142,8 @@ The CLI reads `starter.json` once and deletes it from the generated project, so 
 
 **`envSource`** — optional path to an env template such as `.env.example`. When declared and present, the CLI copies it to `.env` with owner-only permissions (`0600`), applies token and `replace` substitutions, and then merges the resolved `env` descriptor values over it. Keys not named in `env` keep their comments and formatting. If the declared file is missing, the CLI warns and falls back to descriptor-only `.env` output. Without `envSource`, only descriptor keys are written.
 
+**`choices`** — optional select prompts asked before env keys. Each entry has a `key`, a `prompt`, an `options` list (`value`, `label`, optional `hint`), and an optional `default` value that must match one of the options (the first option is the default otherwise). In interactive runs the select prompt is shown with the default selected; non-interactive runs apply the default. Values are available to env descriptors through `when`.
+
 **`env`** — one descriptor per key:
 
 | Field | Meaning |
@@ -135,6 +154,7 @@ The CLI reads `starter.json` once and deletes it from the generated project, so 
 | `optional` | Skipped when empty instead of failing |
 | `secret` | Prompt with a masked input |
 | `prompt` | Question text, defaults to the key |
+| `when` | Object of choice `key` → `value`; the descriptor is skipped unless every pair matches the selected choices |
 
 **`install`** — ordered list of shell commands run in the target directory during dependency installation. When omitted, the CLI uses the package manager's `install` command. A failed command becomes a warning in the summary and the scaffold continues.
 

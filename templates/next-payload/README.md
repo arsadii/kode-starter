@@ -9,6 +9,7 @@ A reusable SaaS starter built on the App Router. It ships a public marketing sit
 | Framework | Next.js 16 (App Router, Turbopack) |
 | CMS / admin | Payload 3 on PostgreSQL |
 | Auth | Clerk (app users), Payload native auth (admin users) |
+| Analytics | PostHog (optional; page views, autocapture, session replay) |
 | UI | Tailwind CSS v4, shadcn/ui with Base UI primitives |
 | Forms | React Hook Form + Zod |
 | Tables | TanStack Table |
@@ -43,6 +44,8 @@ Open <http://localhost:3000>.
 | `CLERK_SECRET_KEY` | Clerk secret key |
 | `NEXT_PUBLIC_CLERK_SIGN_IN_URL` | `/sign-in` |
 | `NEXT_PUBLIC_CLERK_SIGN_UP_URL` | `/sign-up` |
+| `NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN` | Optional PostHog project token; leave blank to disable analytics |
+| `NEXT_PUBLIC_POSTHOG_HOST` | Optional PostHog ingestion host (defaults to `https://us.i.posthog.com`) |
 
 The Clerk sign-in and sign-up fallback redirects are optional; set them to `/dashboard` if you want users to land in the app after authentication.
 
@@ -60,6 +63,19 @@ To enable real authentication, use an existing Clerk application:
 4. For production, create a production instance and update the keys and allowed origins.
 
 Clerk protects `/dashboard/*` through `src/proxy.ts`. Payload's `/admin` route keeps its own login so CMS access is independent from product accounts. There is intentionally no Clerk-to-Payload user sync.
+
+### PostHog analytics (optional)
+
+PostHog is optional so the starter boots without analytics credentials. With no token, PostHog is never initialized and no analytics requests are made.
+
+To enable analytics:
+
+1. Create or open a project in the [PostHog dashboard](https://app.posthog.com).
+2. Copy the project token into `NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN` in `.env`.
+3. Optionally set `NEXT_PUBLIC_POSTHOG_HOST` (for example `https://eu.i.posthog.com` for EU Cloud or your reverse proxy URL).
+4. Enable session replay in the PostHog project settings if it is not already on.
+
+The frontend tracks page views on App Router navigation, autocaptures interactions, and records session replays with all input values masked. Payload's `/admin` routes are excluded from PostHog entirely. When Clerk is configured, signed-in users are identified by their Clerk user ID and reset on sign-out.
 
 ### Payload admin
 
@@ -126,9 +142,10 @@ src/
 │   └── (payload)/           # Payload admin + API
 ├── collections/             # Payload Users + Media
 ├── components/
+│   ├── analytics/           # optional PostHog page views + identity
 │   ├── ui/                  # shadcn primitives
 │   └── dashboard/           # dashboard composition
-├── lib/                     # utilities, mock data
+├── lib/                     # utilities, mock data, PostHog setup
 ├── providers/               # client state
 └── proxy.ts                 # Clerk route protection
 ```
