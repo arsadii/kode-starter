@@ -1,7 +1,7 @@
 {
   "name": "create-kode",
   "version": "0.1.1",
-  "description": "Scaffold a Kode starter: Next.js + Payload + Clerk or Laravel + React, with prompts and sane defaults.",
+  "description": "Scaffold a Kode starter in one command — templates, prompts, and sane defaults.",
   "type": "module",
   "bin": {
     "create-kode": "./bin/create-kode.js"
@@ -27,13 +27,8 @@
     "starter",
     "template",
     "scaffold",
-    "nextjs",
-    "payload",
-    "clerk",
-    "laravel",
-    "react",
-    "inertia",
-    "mysql",
+    "boilerplate",
+    "cli",
     "kode"
   ],
   "license": "MIT",
