@@ -9,6 +9,7 @@ import {
   loadRegistry,
   mergeEnvFile,
   resolveEnvValue,
+  resolveTarget,
   validateSlug,
 } from "../src/lib.js"
 
@@ -85,6 +86,31 @@ test("registry includes the laravel template after next-payload", () => {
   assert.equal(laravel.name, "Laravel + React")
   assert.equal(laravel.repo, "arsadii/kode-starter/templates/laravel-react")
   assert.equal(laravel.ref, "laravel-react-v0.1.1")
+})
+
+test("npm-mangled template argument is recovered from positionals", () => {
+  const templates = loadRegistry()
+  const flags = { template: undefined }
+  assert.deepEqual(resolveTarget(templates, flags, ["test-laravel", "laravel-react"]), {
+    dir: "test-laravel",
+    template: "laravel-react",
+  })
+})
+
+test("explicit --template wins and unexpected positionals throw", () => {
+  const templates = loadRegistry()
+  assert.deepEqual(resolveTarget(templates, { template: "next-payload" }, ["acme"]), {
+    dir: "acme",
+    template: "next-payload",
+  })
+  assert.throws(
+    () => resolveTarget(templates, { template: undefined }, ["acme", "not-a-template"]),
+    /Unexpected argument "not-a-template".*npm create kode my-app -- --template laravel-react/,
+  )
+  assert.throws(
+    () => resolveTarget(templates, { template: "next-payload" }, ["acme", "extra"]),
+    /Unexpected argument "extra"/,
+  )
 })
 
 test("--list prints both templates", () => {

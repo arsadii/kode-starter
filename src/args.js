@@ -4,6 +4,7 @@ export const HELP = [
   "Usage",
   "  create-kode [dir] [options]",
   "  pnpm create kode [dir] [options]",
+  "  npm create kode [dir] -- [options]",
   "",
   "Options",
   "  -t, --template <id>   Skip the stack prompt (see --list)",
@@ -23,6 +24,7 @@ export const HELP = [
   "  pnpm create kode",
   "  pnpm create kode acme --template next-payload",
   "  pnpm create kode acme --template laravel-react --docker",
+  "  npm create kode acme -- --template laravel-react",
   "  node bin/create-kode.js /tmp/acme --from ../starter --yes --no-docker",
 ].join("\n")
 

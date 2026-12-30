@@ -118,6 +118,20 @@ export function freePort(start = 5432, span = 10) {
   })
 }
 
+export function resolveTarget(templates, flags, positionals) {
+  const [dir, ...rest] = positionals
+  if (!flags.template && rest.length === 1 && templates.some((template) => template.id === rest[0])) {
+    return { dir, template: rest[0] }
+  }
+  if (rest.length > 0) {
+    const hint = flags.template
+      ? ""
+      : ' With npm, put flags after --: npm create kode my-app -- --template laravel-react'
+    throw new Error('Unexpected argument "' + rest[0] + '".' + hint)
+  }
+  return { dir, template: flags.template }
+}
+
 export function loadRegistry() {
   const file = new URL("../templates.json", import.meta.url)
   const registry = JSON.parse(fs.readFileSync(file, "utf8"))

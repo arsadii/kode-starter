@@ -2,7 +2,7 @@ import path from "node:path"
 import * as p from "@clack/prompts"
 import pc from "picocolors"
 import { HELP, parseCliArgs } from "./args.js"
-import { loadRegistry, readPkgVersion, validateSlug } from "./lib.js"
+import { loadRegistry, readPkgVersion, resolveTarget, validateSlug } from "./lib.js"
 import { Cancelled, scaffold } from "./scaffold.js"
 
 function fail(message) {
@@ -52,14 +52,21 @@ async function main() {
     return
   }
 
+  let target
+  try {
+    target = resolveTarget(templates, flags, positionals)
+  } catch (err) {
+    fail(err.message)
+  }
+
   const interactive = !flags.yes && Boolean(process.stdout.isTTY)
 
   p.intro(pc.bgCyan(pc.black(" create-kode ")))
 
   let entry
-  if (flags.template) {
-    entry = templates.find((template) => template.id === flags.template)
-    if (!entry) fail('Unknown template "' + flags.template + '". Try --list.')
+  if (target.template) {
+    entry = templates.find((template) => template.id === target.template)
+    if (!entry) fail('Unknown template "' + target.template + '". Try --list.')
   } else if (interactive) {
     const choice = await p.select({
       message: "Which stack?",
@@ -75,7 +82,7 @@ async function main() {
     entry = templates[0]
   }
 
-  let dir = positionals[0]
+  let dir = target.dir
   if (!dir && interactive) {
     const answer = await p.text({
       message: "Where should we create it?",

@@ -17,6 +17,12 @@ yarn create kode
 bun create kode
 ```
 
+With npm, put create-kode flags after `--` so npm forwards them instead of parsing them itself:
+
+```bash
+npm create kode@latest my-app -- --template laravel-react --docker
+```
+
 ## Quick start
 
 ```bash
@@ -31,6 +37,8 @@ Choose the Laravel stack directly:
 
 ```bash
 pnpm create kode my-app --template laravel-react
+# npm needs -- before flags:
+npm create kode@latest my-app -- --template laravel-react
 ```
 
 ## Requirements
@@ -113,6 +121,7 @@ Running non-interactively, for scripts and CI:
 ```bash
 pnpm create kode acme --template next-payload --yes
 pnpm create kode acme --template laravel-react --yes --no-docker
+npm create kode@latest acme -- --template laravel-react --yes --no-docker
 ```
 
 ## Optional keys
