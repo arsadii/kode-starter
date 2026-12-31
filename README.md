@@ -1,6 +1,14 @@
 # create-kode
 
-Scaffold a Kode starter in one command. Two stacks are available:
+Kode CLI is a really fast market validation starter. It gets you from an offer idea to a live product test in one command — with a product that looks ready, users in from day one, and analytics that show what people actually do.
+
+Use Kode when you want to learn whether people will pay before committing to the full build:
+
+- **Your agent builds consistent UI.** Start from prebuilt screens, components, and a design-system catalog your agent can extend instead of inventing new patterns on every request.
+- **Get users in from day one.** Sign-up, sign-in, a protected dashboard, and real settings are ready when you are — or leave auth off until the product needs accounts.
+- **See what people actually do.** Track visits, sign-ups, logins, and clicks, with masked session replay and server-side auth events behind a provider-agnostic analytics layer.
+
+Two starters are available today and more are shipping fast:
 
 - **Next.js + Payload + Clerk** — App Router marketing site, optional Clerk auth, optional PostHog analytics, a mocked dashboard and a design-system catalog.
 - **Laravel + React** — Laravel Fortify auth, optional Google sign-in, optional PostHog analytics, a mocked dashboard and a Base UI design-system catalog.
@@ -63,6 +71,14 @@ Databases are not started by default. Pass `--docker` to run the template databa
 The bundled templates live in this repository under `templates/next-payload` and `templates/laravel-react`. Run `pnpm create kode --list` to see the current registry.
 
 ## What you get
+
+Every Kode starter is built around the outcomes of a real market test:
+
+- **A credible first impression.** A polished marketing site and pricing page ready to rewrite around your offer — so you can ask for the sign-up with a straight face.
+- **A product people can try.** A mocked dashboard with charts, tables, settings, and account flows so the test feels like a real product before the backend exists.
+- **Users in from day one.** Working account flows and a protected dashboard. Auth is optional and off by default, so the app still boots without keys.
+- **Behavior you can see.** Optional PostHog analytics with page views, autocapture, masked session replays, and server-side registration/login/logout events. Leave tokens blank and nothing is sent anywhere.
+- **Consistent UI for your agent.** A public design-system catalog plus working screens and patterns your agent can extend, so new pages keep looking like the rest of the product.
 
 ### Next.js + Payload + Clerk
 
