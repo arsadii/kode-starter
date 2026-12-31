@@ -3,16 +3,18 @@
 import { usePathname, useSearchParams } from 'next/navigation'
 import * as React from 'react'
 
-import { capturePostHogPageView } from '@/lib/posthog'
+import { captureAnalyticsPageView } from '@/lib/analytics'
 
-export function PostHogPageView() {
+export function AnalyticsPageView() {
   const pathname = usePathname()
   const searchParams = useSearchParams()
   const search = searchParams.toString()
 
   React.useEffect(() => {
     if (!pathname) return
-    capturePostHogPageView(pathname, search)
+
+    const url = new URL(search ? `${pathname}?${search}` : pathname, window.location.origin).href
+    captureAnalyticsPageView(url)
   }, [pathname, search])
 
   return null

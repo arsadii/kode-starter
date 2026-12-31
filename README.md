@@ -163,6 +163,8 @@ VITE_POSTHOG_HOST=https://us.i.posthog.com
 
 `*_POSTHOG_HOST` is optional and defaults to `https://us.i.posthog.com`; use `https://eu.i.posthog.com` for EU Cloud. The Next.js template excludes Payload `/admin` from analytics. Enable session replay in the PostHog project settings if it is not already on.
 
+Both templates put analytics behind a small provider-agnostic facade (`lib/analytics/`). App components call `captureAnalyticsPageView`, `identifyAnalyticsUser`, `resetAnalyticsUser`, and `captureAnalyticsEvent`; swapping tools means writing a new `AnalyticsProvider` adapter and updating the config/import, not touching page or layout code.
+
 ## After scaffolding
 
 ### Next.js + Payload + Clerk

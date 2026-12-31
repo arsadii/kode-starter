@@ -68,6 +68,12 @@ To enable analytics:
 
 The app tracks page views on initial load and Inertia navigation, autocaptures interactions, and records session replays with all input values masked. Signed-in users are identified by their Laravel user ID and reset on sign-out. These `VITE_` values are inlined at build time, so rebuild after changing them in production.
 
+Analytics calls go through the tool-agnostic facade in `resources/js/lib/analytics/index.ts`; app code imports only that facade and never PostHog directly. To replace PostHog with another tool:
+
+1. Add an adapter in `resources/js/lib/analytics/` implementing `AnalyticsProvider` from `types.ts` (plus its React provider wrapper if needed).
+2. Update `config.ts` with the new provider's environment variables.
+3. Point `index.ts` at the new adapter and remove the PostHog packages.
+
 ## Routes
 
 | Route                                                         | Description                                                   |
@@ -110,8 +116,8 @@ vendor/bin/phpstan analyse --memory-limit=1G
 - `resources/js/components/ui/` — Base UI shadcn primitives (base-nova)
 - `resources/js/components/design-system/` — catalog sections
 - `resources/js/components/dashboard/` — dashboard shell and items UI
-- `resources/js/components/posthog-analytics.tsx` — optional PostHog page views + identity
-- `resources/js/lib/posthog.ts` — guarded PostHog client
+- `resources/js/components/analytics-tracker.tsx` — page views + auth sync through the analytics facade
+- `resources/js/lib/analytics/` — analytics facade, provider contract, and PostHog adapter
 - `resources/js/lib/mock/` — seeded fixtures, reducer, and Zod schema
 - `resources/js/providers/` — items provider boundary
 - `starter.json` — `create-kode` template manifest

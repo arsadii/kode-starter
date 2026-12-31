@@ -3,29 +3,24 @@
 import { useUser } from '@clerk/nextjs'
 import * as React from 'react'
 
-import {
-  getIdentifiedPostHogUser,
-  identifyPostHogUser,
-  resetPostHogUser,
-} from '@/lib/posthog'
+import { identifyAnalyticsUser, resetAnalyticsUser } from '@/lib/analytics'
 
-export function PostHogIdentify() {
+export function AnalyticsIdentify() {
   const { isLoaded, isSignedIn, user } = useUser()
 
   React.useEffect(() => {
     if (!isLoaded) return
 
     if (isSignedIn && user) {
-      identifyPostHogUser(user.id, {
+      identifyAnalyticsUser({
+        id: user.id,
         email: user.primaryEmailAddress?.emailAddress,
         name: user.fullName ?? undefined,
       })
       return
     }
 
-    if (getIdentifiedPostHogUser()) {
-      resetPostHogUser()
-    }
+    resetAnalyticsUser()
   }, [isLoaded, isSignedIn, user])
 
   return null

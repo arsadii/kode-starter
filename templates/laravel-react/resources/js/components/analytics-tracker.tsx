@@ -1,14 +1,14 @@
 import { router } from '@inertiajs/react';
 import { useEffect } from 'react';
 import {
-    capturePostHogPageView,
-    identifyPostHogUser,
-    isPostHogConfigured,
-    resetPostHogUser,
-} from '@/lib/posthog';
+    captureAnalyticsPageView,
+    identifyAnalyticsUser,
+    isAnalyticsConfigured,
+    resetAnalyticsUser,
+} from '@/lib/analytics';
 
-type AnalyticsUser = {
-    id: number;
+type TrackerUser = {
+    id: number | string;
     email?: string | null;
     name?: string | null;
 };
@@ -19,26 +19,30 @@ type AnalyticsPage = {
 };
 
 function syncAnalytics(page: AnalyticsPage) {
-    if (!isPostHogConfigured || typeof window === 'undefined') return;
+    if (!isAnalyticsConfigured || typeof window === 'undefined') return;
 
-    capturePostHogPageView(new URL(page.url, window.location.origin).href);
+    captureAnalyticsPageView(new URL(page.url, window.location.origin).href);
 
-    const auth = page.props.auth as { user?: AnalyticsUser | null } | undefined;
+    const auth = page.props.auth as { user?: TrackerUser | null } | undefined;
 
     if (auth?.user) {
-        identifyPostHogUser(auth.user);
+        identifyAnalyticsUser({
+            id: String(auth.user.id),
+            email: auth.user.email,
+            name: auth.user.name,
+        });
     } else {
-        resetPostHogUser();
+        resetAnalyticsUser();
     }
 }
 
-export default function PostHogAnalytics({
+export default function AnalyticsTracker({
     initialPage,
 }: {
     initialPage: AnalyticsPage;
 }) {
     useEffect(() => {
-        if (!isPostHogConfigured) return;
+        if (!isAnalyticsConfigured) return;
 
         syncAnalytics(initialPage);
 

@@ -77,6 +77,12 @@ To enable analytics:
 
 The frontend tracks page views on App Router navigation, autocaptures interactions, and records session replays with all input values masked. Payload's `/admin` routes are excluded from PostHog entirely. When Clerk is configured, signed-in users are identified by their Clerk user ID and reset on sign-out.
 
+Analytics calls go through the tool-agnostic facade in `src/lib/analytics/index.ts`; app components import only that facade (or `src/lib/analytics/config.ts` for server-safe configuration) and never PostHog directly. To replace PostHog with another tool:
+
+1. Add an adapter in `src/lib/analytics/` implementing `AnalyticsProvider` from `types.ts`.
+2. Update `config.ts` with the new provider's environment variables.
+3. Point `index.ts` at the new adapter and remove the PostHog packages.
+
 ### Payload admin
 
 Visit <http://localhost:3000/admin>. The first visit shows Payload's create-first-user screen. After that, sign in with the Payload admin account you created.
@@ -142,10 +148,11 @@ src/
 │   └── (payload)/           # Payload admin + API
 ├── collections/             # Payload Users + Media
 ├── components/
-│   ├── analytics/           # optional PostHog page views + identity
+│   ├── analytics/           # provider-agnostic page views + identity
 │   ├── ui/                  # shadcn primitives
 │   └── dashboard/           # dashboard composition
-├── lib/                     # utilities, mock data, PostHog setup
+├── lib/                     # utilities, mock data
+│   └── analytics/           # analytics facade, provider contract, PostHog adapter
 ├── providers/               # client state
 └── proxy.ts                 # Clerk route protection
 ```

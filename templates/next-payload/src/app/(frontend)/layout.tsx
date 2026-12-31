@@ -5,13 +5,13 @@ import { GeistMono } from 'geist/font/mono'
 import { GeistSans } from 'geist/font/sans'
 import * as React from 'react'
 
-import { PostHogIdentify } from '@/components/analytics/posthog-identify'
-import { PostHogPageView } from '@/components/analytics/posthog-pageview'
+import { AnalyticsIdentify } from '@/components/analytics/analytics-identify'
+import { AnalyticsPageView } from '@/components/analytics/analytics-pageview'
 import { ThemeProvider } from '@/components/theme-provider'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { isAnalyticsConfigured } from '@/lib/analytics/config'
 import { isClerkConfigured } from '@/lib/clerk'
-import { isPostHogConfigured } from '@/lib/posthog-config'
 import { siteConfig } from '@/lib/site'
 
 import '../globals.css'
@@ -28,12 +28,12 @@ export const metadata: Metadata = {
 export default function FrontendLayout({ children }: { children: React.ReactNode }) {
   const content = (
     <ThemeProvider>
-      {isPostHogConfigured ? (
+      {isAnalyticsConfigured ? (
         <React.Suspense fallback={null}>
-          <PostHogPageView />
+          <AnalyticsPageView />
         </React.Suspense>
       ) : null}
-      {isClerkConfigured && isPostHogConfigured ? <PostHogIdentify /> : null}
+      {isClerkConfigured && isAnalyticsConfigured ? <AnalyticsIdentify /> : null}
       <TooltipProvider>{children}</TooltipProvider>
       <Toaster />
     </ThemeProvider>
