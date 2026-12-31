@@ -2,8 +2,8 @@
 
 Scaffold a Kode starter in one command. Two stacks are available:
 
-- **Next.js + Payload + Clerk** — App Router marketing site, optional Clerk auth, a mocked dashboard and a design-system catalog.
-- **Laravel + React** — Laravel Fortify auth, optional Google sign-in, a mocked dashboard and a Base UI design-system catalog.
+- **Next.js + Payload + Clerk** — App Router marketing site, optional Clerk auth, optional PostHog analytics, a mocked dashboard and a design-system catalog.
+- **Laravel + React** — Laravel Fortify auth, optional Google sign-in, optional PostHog analytics, a mocked dashboard and a Base UI design-system catalog.
 
 ```bash
 pnpm create kode
@@ -31,7 +31,7 @@ cd my-app
 pnpm dev
 ```
 
-You answer a few things: which stack, where to put it, and any optional API keys. The rest is automatic: download a pinned template, generate `.env`, install dependencies, run the template's setup steps, and make the first commit. Pass `--docker` to also start the template database.
+You answer a few things: which stack, where to put it, which analytics provider to use (PostHog is selected by default; choose Skip to disable it), and any optional API keys. The rest is automatic: download a pinned template, generate `.env`, install dependencies, run the template's setup steps, and make the first commit. Pass `--docker` to also start the template database.
 
 Choose the Laravel stack directly:
 
@@ -69,6 +69,7 @@ The bundled templates live in this repository under `templates/next-payload` and
 - A marketing site in the Next.js App Router.
 - Payload CMS for content, with the admin UI wired up.
 - Clerk authentication, optional and off by default.
+- PostHog analytics with page views, autocapture, and session replay, optional and off by default.
 - A dashboard with mocked data, so the app is usable before you have a backend.
 - A design-system catalog for checking components in isolation.
 
@@ -76,6 +77,7 @@ The bundled templates live in this repository under `templates/next-payload` and
 
 - A Kode-branded marketing home and pricing page with Inertia and React.
 - Laravel Fortify authentication with optional Google sign-in.
+- PostHog analytics with page views, autocapture, masked session replay, and server-side registration/login/logout events, optional and off by default.
 - A mocked dashboard with items CRUD and real account settings.
 - A public Base UI design-system catalog.
 
@@ -91,12 +93,16 @@ The bundled templates live in this repository under `templates/next-payload` and
 ◇  Where should we create it?
 │  my-app
 │
+◇  Analytics
+│  ● PostHog (page views, autocapture, session replay)
+│  ○ Skip (disable analytics)
+│
 ◇  Optional keys (press enter to skip)
 │
 └  Done. Next: cd my-app && pnpm dev
 ```
 
-Press enter on optional keys to skip them. Ctrl-C at any prompt leaves nothing behind.
+The analytics choice defaults to PostHog and asks for its project token; choose Skip to omit analytics setup entirely. Press enter on optional keys to skip them. Ctrl-C at any prompt leaves nothing behind.
 
 ## Options
 
@@ -140,6 +146,26 @@ Until then, sign-in and the user menu render a placeholder instead of breaking t
 ### Google sign-in (Laravel stack)
 
 Leave `GOOGLE_CLIENT_ID` empty to hide the Google button. Set it to a Google OAuth Web client ID to enable Google Identity Services sign-in.
+
+### PostHog (both stacks)
+
+Interactive scaffolding asks for an analytics provider with PostHog selected by default; choose Skip to omit it. Leave the PostHog project token empty to disable analytics completely. Set it to enable page views, autocapture, and session replay with masked inputs:
+
+```bash
+# Next.js + Payload + Clerk
+NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN=phc_...
+NEXT_PUBLIC_POSTHOG_HOST=https://us.i.posthog.com
+
+# Laravel + React
+VITE_POSTHOG_PROJECT_TOKEN=phc_...
+VITE_POSTHOG_HOST=https://us.i.posthog.com
+```
+
+`*_POSTHOG_HOST` is optional and defaults to `https://us.i.posthog.com`; use `https://eu.i.posthog.com` for EU Cloud. The Next.js template excludes Payload `/admin` from analytics. Enable session replay in the PostHog project settings if it is not already on.
+
+The Laravel template also captures server-side registration, login, and logout events through the PostHog Laravel SDK. The server reads `POSTHOG_PROJECT_TOKEN` and `POSTHOG_HOST`, falling back to the `VITE_` values so the single token above enables both browser and server analytics. Set `POSTHOG_ENABLED=false` to disable server events only.
+
+Both templates put analytics behind small provider-agnostic contracts. In the browser, app components use the `lib/analytics/` facade (`captureAnalyticsPageView`, `identifyAnalyticsUser`, `resetAnalyticsUser`, `captureAnalyticsEvent`). In Laravel, server listeners depend on `App\Analytics\AnalyticsProvider`. Swapping tools means writing a new adapter and updating configuration/bindings, not touching pages, layouts, controllers, or listeners.
 
 ## After scaffolding
 

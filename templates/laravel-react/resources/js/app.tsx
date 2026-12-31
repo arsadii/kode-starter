@@ -1,4 +1,5 @@
 import { createInertiaApp } from '@inertiajs/react';
+import AnalyticsTracker from '@/components/analytics-tracker';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { initializeTheme } from '@/hooks/use-appearance';
@@ -7,8 +8,11 @@ import AuthLayout from '@/layouts/auth-layout';
 import DashboardLayout from '@/layouts/dashboard-layout';
 import MarketingLayout from '@/layouts/marketing-layout';
 import SettingsLayout from '@/layouts/settings/layout';
+import { AnalyticsProvider, initAnalytics } from '@/lib/analytics';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Kode';
+
+initAnalytics();
 
 void createInertiaApp({
     title: (title) => (title ? `${title} - ${appName}` : appName),
@@ -30,12 +34,15 @@ void createInertiaApp({
         }
     },
     strictMode: true,
-    withApp(app) {
+    withApp(app, { page }) {
         return (
-            <TooltipProvider>
-                {app}
-                <Toaster />
-            </TooltipProvider>
+            <AnalyticsProvider>
+                <TooltipProvider>
+                    <AnalyticsTracker initialPage={page} />
+                    {app}
+                    <Toaster />
+                </TooltipProvider>
+            </AnalyticsProvider>
         );
     },
     progress: {

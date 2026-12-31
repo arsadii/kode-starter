@@ -238,6 +238,119 @@ test("missing env source warns and falls back to descriptor-only env", async () 
   })
 })
 
+test("choice defaults include matching env descriptors and skip others", async () => {
+  await withFixture(async (root) => {
+    const template = await makeTemplate(root)
+    const target = path.join(root, "acme")
+
+    await fs.writeFile(
+      path.join(template, "starter.json"),
+      JSON.stringify({
+        choices: [
+          {
+            key: "analytics",
+            prompt: "Analytics",
+            default: "posthog",
+            options: [
+              { value: "posthog", label: "PostHog" },
+              { value: "none", label: "Skip" },
+            ],
+          },
+        ],
+        env: [
+          { key: "APP_NAME", value: "__APP_NAME__" },
+          { key: "POSTHOG_HOST", value: "https://us.i.posthog.com", when: { analytics: "posthog" } },
+          {
+            key: "POSTHOG_TOKEN",
+            optional: true,
+            when: { analytics: "posthog" },
+            prompt: "PostHog token",
+          },
+          { key: "OTHER_KEY", value: "nope", when: { analytics: "other" } },
+        ],
+      }),
+    )
+
+    await scaffold({
+      entry,
+      dir: target,
+      flags: { ...flags, from: template },
+      interactive: false,
+    })
+
+    assert.equal(
+      await fs.readFile(path.join(target, ".env"), "utf8"),
+      "APP_NAME=acme\nPOSTHOG_HOST=https://us.i.posthog.com\n",
+    )
+  })
+})
+
+test("choice default none skips its env descriptors", async () => {
+  await withFixture(async (root) => {
+    const template = await makeTemplate(root)
+    const target = path.join(root, "acme")
+
+    await fs.writeFile(
+      path.join(template, "starter.json"),
+      JSON.stringify({
+        choices: [
+          {
+            key: "analytics",
+            prompt: "Analytics",
+            default: "none",
+            options: [
+              { value: "posthog", label: "PostHog" },
+              { value: "none", label: "Skip" },
+            ],
+          },
+        ],
+        env: [
+          { key: "APP_NAME", value: "__APP_NAME__" },
+          { key: "POSTHOG_HOST", value: "https://us.i.posthog.com", when: { analytics: "posthog" } },
+        ],
+      }),
+    )
+
+    await scaffold({
+      entry,
+      dir: target,
+      flags: { ...flags, from: template },
+      interactive: false,
+    })
+
+    assert.equal(await fs.readFile(path.join(target, ".env"), "utf8"), "APP_NAME=acme\n")
+  })
+})
+
+test("choice default must match an option", async () => {
+  await withFixture(async (root) => {
+    const template = await makeTemplate(root)
+    const target = path.join(root, "acme")
+    await fs.writeFile(
+      path.join(template, "starter.json"),
+      JSON.stringify({
+        choices: [
+          {
+            key: "analytics",
+            default: "missing",
+            options: [{ value: "posthog", label: "PostHog" }],
+          },
+        ],
+      }),
+    )
+
+    await assert.rejects(
+      scaffold({
+        entry,
+        dir: target,
+        flags: { ...flags, from: template },
+        interactive: false,
+      }),
+      /default "missing".*not an option/,
+    )
+  })
+})
+
 test("mysql docker scaffold probes a port and invokes docker compose", async () => {
   await withFixture(async (root) => {
     const template = await makeTemplate(root)

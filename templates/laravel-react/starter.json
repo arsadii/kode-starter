@@ -13,6 +13,25 @@
         "arsadii/kode-starter": "this repository"
     },
     "envSource": ".env.example",
+    "choices": [
+        {
+            "key": "analytics",
+            "prompt": "Analytics",
+            "default": "posthog",
+            "options": [
+                {
+                    "value": "posthog",
+                    "label": "PostHog",
+                    "hint": "page views, server events, session replay"
+                },
+                {
+                    "value": "none",
+                    "label": "Skip",
+                    "hint": "disable analytics"
+                }
+            ]
+        }
+    ],
     "env": [
         {
             "key": "APP_NAME",
@@ -46,6 +65,17 @@
             "key": "GOOGLE_CLIENT_ID",
             "optional": true,
             "prompt": "Google client ID \u2014 enter to skip"
+        },
+        {
+            "key": "VITE_POSTHOG_PROJECT_TOKEN",
+            "optional": true,
+            "when": { "analytics": "posthog" },
+            "prompt": "PostHog project token (phc_\u2026) \u2014 enter to skip"
+        },
+        {
+            "key": "VITE_POSTHOG_HOST",
+            "value": "https://us.i.posthog.com",
+            "when": { "analytics": "posthog" }
         }
     ],
     "install": ["composer install --no-interaction", "pnpm install"],

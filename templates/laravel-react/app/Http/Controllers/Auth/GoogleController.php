@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -70,6 +71,7 @@ class GoogleController extends Controller
         }
 
         $user = User::query()->where('email', $email)->first();
+        $registered = false;
 
         if ($user === null) {
             $user = User::query()->create([
@@ -82,6 +84,7 @@ class GoogleController extends Controller
                 'avatar_url' => is_string($payload['picture'] ?? null) ? $payload['picture'] : null,
                 'email_verified_at' => now(),
             ]);
+            $registered = true;
         } else {
             $updates = [];
 
@@ -96,6 +99,10 @@ class GoogleController extends Controller
             if ($updates !== []) {
                 $user->forceFill($updates)->save();
             }
+        }
+
+        if ($registered) {
+            event(new Registered($user));
         }
 
         Auth::login($user, true);
