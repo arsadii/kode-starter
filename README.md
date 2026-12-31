@@ -77,7 +77,7 @@ The bundled templates live in this repository under `templates/next-payload` and
 
 - A Kode-branded marketing home and pricing page with Inertia and React.
 - Laravel Fortify authentication with optional Google sign-in.
-- PostHog analytics with page views, autocapture, and session replay, optional and off by default.
+- PostHog analytics with page views, autocapture, masked session replay, and server-side registration/login/logout events, optional and off by default.
 - A mocked dashboard with items CRUD and real account settings.
 - A public Base UI design-system catalog.
 
@@ -163,7 +163,9 @@ VITE_POSTHOG_HOST=https://us.i.posthog.com
 
 `*_POSTHOG_HOST` is optional and defaults to `https://us.i.posthog.com`; use `https://eu.i.posthog.com` for EU Cloud. The Next.js template excludes Payload `/admin` from analytics. Enable session replay in the PostHog project settings if it is not already on.
 
-Both templates put analytics behind a small provider-agnostic facade (`lib/analytics/`). App components call `captureAnalyticsPageView`, `identifyAnalyticsUser`, `resetAnalyticsUser`, and `captureAnalyticsEvent`; swapping tools means writing a new `AnalyticsProvider` adapter and updating the config/import, not touching page or layout code.
+The Laravel template also captures server-side registration, login, and logout events through the PostHog Laravel SDK. The server reads `POSTHOG_PROJECT_TOKEN` and `POSTHOG_HOST`, falling back to the `VITE_` values so the single token above enables both browser and server analytics. Set `POSTHOG_ENABLED=false` to disable server events only.
+
+Both templates put analytics behind small provider-agnostic contracts. In the browser, app components use the `lib/analytics/` facade (`captureAnalyticsPageView`, `identifyAnalyticsUser`, `resetAnalyticsUser`, `captureAnalyticsEvent`). In Laravel, server listeners depend on `App\Analytics\AnalyticsProvider`. Swapping tools means writing a new adapter and updating configuration/bindings, not touching pages, layouts, controllers, or listeners.
 
 ## After scaffolding
 

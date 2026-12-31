@@ -22,7 +22,7 @@
                 {
                     "value": "posthog",
                     "label": "PostHog",
-                    "hint": "page views, autocapture, session replay"
+                    "hint": "page views, server events, session replay"
                 },
                 {
                     "value": "none",

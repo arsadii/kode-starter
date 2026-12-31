@@ -50,14 +50,15 @@ Add `--docker` to start the MySQL container automatically. The CLI writes `.env`
 | `DB_CONNECTION`                                                   | `mysql` by default                                                              |
 | `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` | MySQL connection                                                                |
 | `GOOGLE_CLIENT_ID`                                                | Optional Google Identity Services client ID; leave empty to hide Google sign-in |
-| `VITE_POSTHOG_PROJECT_TOKEN`                                      | Optional PostHog project token; leave empty to disable analytics                |
+| `VITE_POSTHOG_PROJECT_TOKEN`                                      | Optional PostHog project token for browser analytics; leave empty to disable    |
 | `VITE_POSTHOG_HOST`                                               | Optional PostHog ingestion host (defaults to `https://us.i.posthog.com`)        |
+| `POSTHOG_PROJECT_TOKEN`, `POSTHOG_HOST`                           | Optional server analytics overrides; fall back to the `VITE_POSTHOG_*` values   |
 
 To enable Google sign-in, create an OAuth 2.0 Web client in Google Cloud, add your app origin as an authorized JavaScript origin, and set `GOOGLE_CLIENT_ID`.
 
 ### PostHog analytics (optional)
 
-PostHog is optional so the starter boots without analytics credentials. With no token, PostHog is never initialized and no analytics requests are made.
+PostHog is optional so the starter boots without analytics credentials. With no project token, neither the browser SDK nor the Laravel server SDK is initialized, and no analytics requests are made.
 
 To enable analytics:
 
@@ -66,13 +67,24 @@ To enable analytics:
 3. Optionally set `VITE_POSTHOG_HOST` (for example `https://eu.i.posthog.com` for EU Cloud or your reverse proxy URL).
 4. Enable session replay in the PostHog project settings if it is not already on.
 
-The app tracks page views on initial load and Inertia navigation, autocaptures interactions, and records session replays with all input values masked. Signed-in users are identified by their Laravel user ID and reset on sign-out. These `VITE_` values are inlined at build time, so rebuild after changing them in production.
+The browser tracks page views on initial load and Inertia navigation, autocaptures interactions, and records session replays with all input values masked. Signed-in users are identified by their Laravel user ID and reset on sign-out. These `VITE_` values are inlined at build time, so rebuild after changing them in production.
 
-Analytics calls go through the tool-agnostic facade in `resources/js/lib/analytics/index.ts`; app code imports only that facade and never PostHog directly. To replace PostHog with another tool:
+The server uses the [PostHog Laravel SDK](https://posthog.com/docs/libraries/laravel-php) to capture `user_registered`, `user_logged_in`, and `user_logged_out` from Laravel auth events, including new Google sign-ups. The SDK also reports unhandled exceptions when a token is configured. By default the server reuses the `VITE_` token and host so a single token enables both sides. Set `POSTHOG_PROJECT_TOKEN` and `POSTHOG_HOST` to override them, or set `POSTHOG_ENABLED=false` to disable server analytics only.
 
-1. Add an adapter in `resources/js/lib/analytics/` implementing `AnalyticsProvider` from `types.ts` (plus its React provider wrapper if needed).
-2. Update `config.ts` with the new provider's environment variables.
-3. Point `index.ts` at the new adapter and remove the PostHog packages.
+Both browser and server analytics sit behind tool-agnostic contracts:
+
+- **Browser:** app code imports only `resources/js/lib/analytics/index.ts`; PostHog is isolated in `lib/analytics/posthog.tsx`. To swap tools, add an adapter implementing `AnalyticsProvider` from `types.ts`, update `config.ts`, and point `index.ts` at the new adapter.
+- **Server:** listeners depend on `App\Analytics\AnalyticsProvider`, and `PostHogAnalyticsProvider` is the only class that talks to PostHog. To capture a custom server event, inject the contract:
+
+```php
+use App\Analytics\AnalyticsProvider;
+
+public function __construct(private AnalyticsProvider $analytics) {}
+
+$this->analytics->capture('order_placed', ['order_id' => $order->id], (string) $user->id);
+```
+
+To replace PostHog on the server, add an adapter under `app/Analytics/` implementing `AnalyticsProvider`, update the binding in `AppServiceProvider`, and remove `config/posthog.php` and the `posthog/posthog-laravel` package. Event listeners and controllers do not change.
 
 ## Routes
 
@@ -111,6 +123,9 @@ vendor/bin/phpstan analyse --memory-limit=1G
 ## Template structure
 
 - `app/` — Laravel models, controllers (`Auth/GoogleController`, `Settings/*`), Fortify actions
+- `app/Analytics/` — server analytics contract and PostHog adapter
+- `app/Listeners/TrackAuthAnalytics.php` — server-side registration, login, and logout events
+- `config/posthog.php` — server PostHog token/host configuration
 - `routes/` — web and settings routes
 - `resources/js/pages/` — Inertia pages (marketing, auth, dashboard, settings)
 - `resources/js/components/ui/` — Base UI shadcn primitives (base-nova)
