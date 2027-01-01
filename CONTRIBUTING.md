@@ -11,9 +11,12 @@ src/scaffold.js          the pipeline: fetch, manifest, rewrite, env, install, s
 templates.json           the registry that ships with the package
 templates/<id>/          standalone starter templates (templates/next-payload, templates/laravel-react)
 test/                    node:test, no test framework
+telemetry-server/        Cloudflare Worker + D1 telemetry endpoint (not published to npm)
 ```
 
 No build step. Plain ESM, run directly — keep it that way, it is why `pnpm create` starts instantly.
+
+`test/setup-env.js` sets `KODE_TELEMETRY_DISABLED=1` for every test run so `pnpm test` never sends telemetry. CI sets the same variable. Tests for the telemetry client use an injected transport and never call the production endpoint.
 
 Each template in `templates/` stays standalone. Keep its own `package.json`, `pnpm-lock.yaml` and `pnpm-workspace.yaml`. Do not add a root workspace for templates. The npm package only ships the CLI files listed in `package.json` `files`, so `templates/` is not published.
 
@@ -185,6 +188,30 @@ The CLI reads `starter.json` once and deletes it from the generated project, so 
 Anything stack-specific belongs in `starter.json`. If you are about to write `if (entry.id === "...")`, stop and put it in the manifest instead.
 
 The Docker Compose and git steps stay in the CLI. Database engine choice comes from `requires.mysql` / `requires.postgres`, and stack-specific commands come from `install` / `setup` / `dev`.
+
+## Telemetry endpoint
+
+The Worker, D1 schema, rollup, and weekly metrics live in `telemetry-server/`. Its tests run with `cd telemetry-server && pnpm test` (Vitest with a local D1, no network). See `telemetry-server/README.md` for migrations and the production deploy checklist.
+
+## Release 0.2.0 checklist
+
+Order matters: deploy the server before publishing the CLI.
+
+1. Create the production D1 database and set its real ID in `telemetry-server/wrangler.toml` (do not commit the real ID).
+2. Deploy the Worker and apply D1 migrations to the remote database.
+3. Enable the custom domain `t.kode.arsadi.my.id` with TLS, confirm the daily Cron Trigger (`17 3 * * *` UTC), turn off Logpush and Workers Logs, and add the WAF rate limit rule on `POST /v1/events`.
+4. Smoke test production with invalid requests only (400/405/413/415/429). Never send fake valid events to the production database.
+5. Verify `npm pack --dry-run` does not include `telemetry-server/`.
+6. Run `pnpm test` and `pnpm run check`.
+7. Publish `create-kode@0.2.0` and tag the release.
+8. Verify with a clean config: the notice shows once, `KODE_TELEMETRY_DEBUG=1` prints a clean payload, and one real run appears in the weekly aggregate query.
+
+Rollback and forward-fix:
+
+- CLI regression: `npm dist-tag add create-kode@0.1.3 latest` (or publish a patch). Never unpublish.
+- CLI must stop sending immediately: publish a patch with telemetry disabled, or change the endpoint Worker to return 204 without writing a row.
+- Bad Worker deploy: `wrangler rollback` to the previous deployment. D1 Time Travel is short and is not a long-term raw backup; export aggregates if you need history.
+- Retention/rollup bug: fix the SQL, run the scheduled job again. Rollups are idempotent and skip days already marked in `daily_active`.
 
 ## Before publishing
 
