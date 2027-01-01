@@ -28,6 +28,8 @@ on:
 jobs:
   template:
     runs-on: ubuntu-latest
+    env:
+      KODE_TELEMETRY_DISABLED: "1"
     services:
       postgres:
         image: postgres:17-alpine
