@@ -3,22 +3,35 @@ export const HELP = [
   "",
   "Usage",
   "  create-kode [dir] [options]",
+  "  create-kode telemetry status|enable|disable",
   "  pnpm create kode [dir] [options]",
   "  npm create kode [dir] -- [options]",
   "",
   "Options",
   "  -t, --template <id>   Skip the stack prompt (see --list)",
   "      --ref <git-ref>   Override the template ref (tag, branch or commit)",
-  "      --from <dir>      Copy a local directory instead of fetching from GitHub",
+  "      --from <dir>      Copy a local directory instead of fetching from GitHub (no telemetry)",
   "  -y, --yes             Accept every default; no prompts",
   "  -f, --force           Replace the target directory if it is not empty",
   "      --no-install      Skip dependency installation",
   "      --docker          Start the template database (MySQL or Postgres) with docker compose",
   "      --no-docker       No-op; docker is off by default (kept for compatibility)",
   "      --no-git          Skip git init and the initial commit",
+  "      --no-telemetry    Disable anonymous telemetry for this run (also --telemetry=false)",
   "  -l, --list            List available templates",
   "  -v, --version         Print the version",
   "  -h, --help            Show this message",
+  "",
+  "Commands",
+  "  telemetry status      Show telemetry status and its source",
+  "  telemetry enable      Opt in to anonymous telemetry",
+  "  telemetry disable     Opt out of anonymous telemetry",
+  "",
+  "Telemetry",
+  "  create-kode sends one anonymous event per run. Never project names, paths,",
+  "  env values, raw errors, or CLI arguments. Opt out with --no-telemetry,",
+  "  DO_NOT_TRACK=1, KODE_TELEMETRY_DISABLED=1, or `create-kode telemetry disable`.",
+  "  Docs: https://github.com/arsadii/kode-starter#telemetry",
   "",
   "Examples",
   "  pnpm create kode",
@@ -28,7 +41,7 @@ export const HELP = [
   "  node bin/create-kode.js /tmp/acme --from ../starter --yes --no-docker",
 ].join("\n")
 
-const BOOLEANS = ["install", "docker", "git"]
+const BOOLEANS = ["install", "docker", "git", "telemetry"]
 
 export function parseCliArgs(argv) {
   const flags = {
@@ -43,6 +56,7 @@ export function parseCliArgs(argv) {
     install: true,
     docker: false,
     git: true,
+    telemetry: true,
   }
   const positionals = []
 
