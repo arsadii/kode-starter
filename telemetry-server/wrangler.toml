@@ -1,0 +1,36 @@
+name = "create-kode-telemetry"
+main = "src/index.js"
+compatibility_date = "2026-01-01"
+workers_dev = false
+
+# Custom domain. The DNS zone stays on Cloudflare.
+routes = [
+  { pattern = "t.kode.arsadi.my.id", custom_domain = true }
+]
+
+# Apply the D1 migrations with:
+#   wrangler d1 migrations apply create-kode-telemetry --local
+#   wrangler d1 migrations apply create-kode-telemetry --remote
+# Replace database_id with the ID printed by `wrangler d1 create create-kode-telemetry`.
+# Do not commit a real production ID; set it in the deploy environment or edit before deploy.
+[[d1_databases]]
+binding = "DB"
+database_name = "create-kode-telemetry"
+database_id = "REPLACE_WITH_PRODUCTION_D1_ID"
+migrations_dir = "migrations"
+
+# Daily rollup and 12-month retention at 03:17 UTC.
+[triggers]
+crons = ["17 3 * * *"]
+
+# Workers Logs are off: request metadata that may include IPs must not be stored.
+[observability]
+enabled = false
+
+# Rate limiting is done by a Cloudflare WAF rate limiting rule on POST /v1/events.
+# If your plan does not include WAF rate limiting, uncomment this fallback binding.
+# The binding is approximate and per location; it keeps no IP data in D1.
+# [[ratelimits]]
+# name = "RATE_LIMITER"
+# namespace_id = "1001"
+# simple = { limit = 60, period = 60 }
