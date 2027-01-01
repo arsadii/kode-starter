@@ -29,6 +29,25 @@ export class Cancelled extends Error {
   }
 }
 
+export class ScaffoldError extends Error {
+  constructor(errorCode, message) {
+    super(message)
+    this.name = "ScaffoldError"
+    this.errorCode = errorCode
+  }
+}
+
+const NOOP_REPORTER = {
+  step() {},
+  status() {},
+  error() {},
+  choices() {},
+}
+
+function errorMessage(err, fallback = "unknown") {
+  return err && err.message ? err.message : String(err ?? fallback)
+}
+
 function shouldSkip(source) {
   const parts = source.split(path.sep)
   if (parts.some((part) => SKIP_DIRS.includes(part))) return true
@@ -66,9 +85,9 @@ function isInside(parent, child) {
   return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel))
 }
 
-async function guardTarget({ target, flags, interactive }) {
+async function guardTarget({ target, flags, interactive, prompts }) {
   if (target === path.parse(target).root || target === os.homedir()) {
-    throw new Error("Refusing to scaffold into " + target)
+    throw new ScaffoldError("target_refused", "Refusing to scaffold into " + target)
   }
 
   let entries = []
@@ -76,29 +95,37 @@ async function guardTarget({ target, flags, interactive }) {
     entries = await fs.readdir(target)
   } catch (err) {
     if (err.code === "ENOENT") return { replace: false }
-    throw err
+    throw new ScaffoldError("io_failed", errorMessage(err))
   }
 
   if (entries.filter((entry) => entry !== ".DS_Store").length === 0) return { replace: false }
 
-  const targetReal = await fs.realpath(target)
-  const cwdReal = await fs.realpath(process.cwd())
+  const targetReal = await fs.realpath(target).catch((err) => {
+    throw new ScaffoldError("io_failed", errorMessage(err))
+  })
+  const cwdReal = await fs.realpath(process.cwd()).catch((err) => {
+    throw new ScaffoldError("io_failed", errorMessage(err))
+  })
   if (isInside(targetReal, cwdReal)) {
-    throw new Error(
+    throw new ScaffoldError(
+      "target_refused",
       "Refusing to replace " + target + ": it is the current directory or one of its parents.",
     )
   }
 
   if (flags.force) return { replace: true }
   if (!interactive) {
-    throw new Error(target + " is not empty. Re-run with --force to replace it.")
+    throw new ScaffoldError(
+      "target_not_empty",
+      target + " is not empty. Re-run with --force to replace it.",
+    )
   }
 
-  const confirmed = await p.confirm({
+  const confirmed = await prompts.confirm({
     message: target + " is not empty. Replace it?",
     initialValue: false,
   })
-  if (p.isCancel(confirmed) || !confirmed) throw new Cancelled()
+  if (prompts.isCancel(confirmed) || !confirmed) throw new Cancelled()
   return { replace: true }
 }
 
@@ -121,9 +148,13 @@ async function applyExcludes({ target, excludes }) {
   for (const rel of excludes) {
     const resolved = path.resolve(target, rel)
     if (resolved !== target && !resolved.startsWith(target + path.sep)) {
-      throw new Error("starter.json: exclude entry escapes the target: " + rel)
+      throw new ScaffoldError("manifest_invalid", "starter.json: exclude entry escapes the target: " + rel)
     }
-    await fs.rm(resolved, { recursive: true, force: true })
+    try {
+      await fs.rm(resolved, { recursive: true, force: true })
+    } catch (err) {
+      throw new ScaffoldError("io_failed", errorMessage(err))
+    }
   }
 }
 
@@ -142,23 +173,26 @@ async function fetchTemplate({ entry, flags, target }) {
     return source
   } catch (err) {
     spinner.stop(pc.red("Fetch failed"))
-    throw err
+    throw new ScaffoldError("fetch_failed", errorMessage(err))
   }
 }
 
-async function resolveChoices(manifest, interactive) {
+async function resolveChoices(manifest, interactive, prompts) {
   const chosen = {}
 
   for (const choice of manifest.choices || []) {
-    if (!choice.key) throw new Error("starter.json: every choice needs a key")
+    if (!choice || !choice.key) {
+      throw new ScaffoldError("manifest_invalid", "starter.json: every choice needs a key")
+    }
     const options = Array.isArray(choice.options) ? choice.options : []
     if (options.length === 0) {
-      throw new Error('starter.json: choice "' + choice.key + '" has no options')
+      throw new ScaffoldError("manifest_invalid", 'starter.json: choice "' + choice.key + '" has no options')
     }
 
     const defaultValue = choice.default ?? options[0].value
     if (!options.some((option) => option.value === defaultValue)) {
-      throw new Error(
+      throw new ScaffoldError(
+        "manifest_invalid",
         'starter.json: default "' +
           defaultValue +
           '" for choice "' +
@@ -169,7 +203,7 @@ async function resolveChoices(manifest, interactive) {
 
     let value = defaultValue
     if (interactive) {
-      const answer = await p.select({
+      const answer = await prompts.select({
         message: choice.prompt || choice.key,
         initialValue: defaultValue,
         options: options.map((option) => ({
@@ -178,7 +212,7 @@ async function resolveChoices(manifest, interactive) {
           hint: option.hint,
         })),
       })
-      if (p.isCancel(answer)) throw new Cancelled()
+      if (prompts.isCancel(answer)) throw new Cancelled()
       value = answer
     }
     chosen[choice.key] = value
@@ -218,34 +252,56 @@ async function writeEnvFile({ target, manifest, envEntries, ctx, warnings }) {
   await fs.chmod(envFile, 0o600)
 }
 
-export async function scaffold({ entry, dir, flags, interactive }) {
-  const target = path.resolve(dir)
-  const slug = path.basename(target)
-  const invalid = validateSlug(slug)
-  if (invalid) throw new Error(invalid)
-
-  const { replace } = await guardTarget({ target, flags, interactive })
-  const staging = await fs.mkdtemp(path.join(os.tmpdir(), "create-kode-"))
+export async function scaffold({ entry, dir, flags, interactive, reporter, prompts = p }) {
+  const report = { ...NOOP_REPORTER, ...(reporter || {}) }
+  let staging
 
   try {
+    report.step("target")
+    const target = path.resolve(dir)
+    const slug = path.basename(target)
+    const invalid = validateSlug(slug)
+    if (invalid) throw new ScaffoldError("invalid_target", invalid)
+
+    const { replace } = await guardTarget({ target, flags, interactive, prompts })
+
+    report.step("fetch")
+    try {
+      staging = await fs.mkdtemp(path.join(os.tmpdir(), "create-kode-"))
+    } catch (err) {
+      throw new ScaffoldError("io_failed", errorMessage(err))
+    }
+
     const source = await fetchTemplate({ entry, flags, target: staging })
 
+    report.step("manifest")
     let manifest
     try {
       manifest = JSON.parse(await fs.readFile(path.join(staging, "starter.json"), "utf8"))
     } catch (err) {
       if (err.code === "ENOENT") {
-        throw new Error(entry.id + " is not scaffoldable: the template has no starter.json")
+        throw new ScaffoldError("manifest_invalid", entry.id + " is not scaffoldable: the template has no starter.json")
       }
-      throw new Error("starter.json is not valid JSON: " + err.message)
+      if (err instanceof SyntaxError) {
+        throw new ScaffoldError("manifest_invalid", "starter.json is not valid JSON: " + err.message)
+      }
+      throw new ScaffoldError("io_failed", errorMessage(err))
+    }
+    if (!manifest || typeof manifest !== "object" || Array.isArray(manifest)) {
+      throw new ScaffoldError("manifest_invalid", "starter.json must be a JSON object")
     }
 
     // Template-only docs (agent guides, maintainer notes) never belong in the app.
+    if (manifest.exclude !== undefined && !Array.isArray(manifest.exclude)) {
+      throw new ScaffoldError("manifest_invalid", "starter.json: exclude must be a list")
+    }
     await applyExcludes({ target: staging, excludes: manifest.exclude || [] })
 
     const engine = databaseEngine(manifest)
     const defaultPort = defaultDatabasePort(engine)
-    const dbPort = engine ? (flags.docker ? await freePort(defaultPort) : defaultPort) : undefined
+    const dbPort = engine ? (flags.docker ? await freePort(defaultPort).catch((err) => {
+      throw new ScaffoldError("unknown", errorMessage(err))
+    }) : defaultPort) : undefined
     const ctx = {
       slug,
       dbPort,
@@ -264,10 +320,16 @@ export async function scaffold({ entry, dir, flags, interactive }) {
           warnings.push(rel + " is listed in starter.json.rewrite but missing from the template")
           continue
         }
-        throw err
+        throw new ScaffoldError("io_failed", errorMessage(err))
       }
       const next = applyManifestReplacements(body, manifest, ctx)
-      if (next !== body) await fs.writeFile(file, next)
+      if (next !== body) {
+        try {
+          await fs.writeFile(file, next)
+        } catch (err) {
+          throw new ScaffoldError("io_failed", errorMessage(err))
+        }
+      }
     }
 
     const pkgFile = path.join(staging, "package.json")
@@ -277,32 +339,50 @@ export async function scaffold({ entry, dir, flags, interactive }) {
       rawPkg = await fs.readFile(pkgFile, "utf8")
       pkg = JSON.parse(rawPkg)
     } catch (err) {
-      throw new Error("Template has no usable package.json: " + err.message)
+      throw new ScaffoldError("manifest_invalid", "Template has no usable package.json: " + errorMessage(err))
+    }
+    if (!pkg || typeof pkg !== "object" || Array.isArray(pkg)) {
+      throw new ScaffoldError("manifest_invalid", "Template has no usable package.json: expected an object")
     }
     pkg.name = slug
     const indentMatch = rawPkg.match(/^([\t ]+)"/m)
     const indent = indentMatch ? indentMatch[1] : 2
-    await fs.writeFile(pkgFile, JSON.stringify(pkg, null, indent) + "\n")
+    try {
+      await fs.writeFile(pkgFile, JSON.stringify(pkg, null, indent) + "\n")
+    } catch (err) {
+      throw new ScaffoldError("io_failed", errorMessage(err))
+    }
 
-    const chosen = await resolveChoices(manifest, interactive)
+    report.step("choices")
+    const chosen = await resolveChoices(manifest, interactive, prompts)
+    report.choices(
+      chosen,
+      (manifest.choices || []).map((choice) => choice && choice.key).filter(Boolean),
+    )
 
+    report.step("env")
     const envEntries = []
     const missing = []
 
     for (const desc of manifest.env || []) {
       if (!envMatchesChoice(desc, chosen)) continue
 
-      let value = resolveEnvValue(desc, ctx)
+      let value
+      try {
+        value = resolveEnvValue(desc, ctx)
+      } catch (err) {
+        throw new ScaffoldError("manifest_invalid", errorMessage(err))
+      }
       const fixed = desc.value !== undefined || desc.template !== undefined
 
       if (!fixed && !value && interactive) {
         const answer = desc.secret
-          ? await p.password({ message: desc.prompt || desc.key })
-          : await p.text({
+          ? await prompts.password({ message: desc.prompt || desc.key })
+          : await prompts.text({
               message: desc.prompt || desc.key,
               placeholder: desc.optional ? "press enter to skip" : "",
             })
-        if (p.isCancel(answer)) throw new Cancelled()
+        if (prompts.isCancel(answer)) throw new Cancelled()
         value = String(answer || "").trim()
       }
 
@@ -319,28 +399,41 @@ export async function scaffold({ entry, dir, flags, interactive }) {
     }
 
     if (missing.length > 0) {
-      throw new Error("Missing required env values: " + missing.join(", ") + ". Drop --yes to be prompted.")
+      throw new ScaffoldError(
+        "env_missing",
+        "Missing required env values: " + missing.join(", ") + ". Drop --yes to be prompted.",
+      )
     }
 
-    await writeEnvFile({ target: staging, manifest, envEntries, ctx, warnings })
+    try {
+      await writeEnvFile({ target: staging, manifest, envEntries, ctx, warnings })
+    } catch (err) {
+      throw new ScaffoldError("io_failed", errorMessage(err))
+    }
 
+    report.step("write")
     // starter.json is scaffolding metadata, not part of the generated app. It is
     // removed before install and git init so it never lands in the first commit.
-    await fs.rm(path.join(staging, "starter.json"), { force: true })
-
-    if (replace) await fs.rm(target, { recursive: true, force: true })
-    await fs.mkdir(path.dirname(target), { recursive: true })
-    await fs.cp(staging, target, { recursive: true, force: true })
-    await fs.chmod(path.join(target, ".env"), 0o600)
+    try {
+      await fs.rm(path.join(staging, "starter.json"), { force: true })
+      if (replace) await fs.rm(target, { recursive: true, force: true })
+      await fs.mkdir(path.dirname(target), { recursive: true })
+      await fs.cp(staging, target, { recursive: true, force: true })
+      await fs.chmod(path.join(target, ".env"), 0o600)
+    } catch (err) {
+      throw new ScaffoldError("io_failed", errorMessage(err))
+    }
 
     const spinner = p.spinner()
     const pm = detectPackageManager(pkg, process.env.npm_config_user_agent)
 
     let installed = false
+    let installStatus = "skipped"
     if (flags.install) {
       const installCommands = Array.isArray(manifest.install) ? manifest.install : []
       if (installCommands.length > 0) {
         installed = true
+        installStatus = "ok"
         for (const command of installCommands) {
           spinner.start("Running " + pc.dim(command))
           try {
@@ -350,6 +443,7 @@ export async function scaffold({ entry, dir, flags, interactive }) {
             spinner.stop(pc.yellow("Command failed. Run it yourself: " + command))
             warnings.push(command + ": " + firstLine(err))
             installed = false
+            installStatus = "failed"
           }
         }
       } else {
@@ -358,14 +452,19 @@ export async function scaffold({ entry, dir, flags, interactive }) {
           await run(pm, ["install"], { cwd: target, maxBuffer: MAX_BUFFER })
           spinner.stop("Dependencies installed with " + pc.cyan(pm))
           installed = true
+          installStatus = "ok"
         } catch (err) {
           spinner.stop(pc.yellow("Install failed. Run " + pm + " install yourself."))
           warnings.push(pm + " install: " + firstLine(err))
+          installStatus = "failed"
         }
       }
     }
+    report.status("install", installStatus)
 
-    for (const command of Array.isArray(manifest.setup) ? manifest.setup : []) {
+    const setupCommands = Array.isArray(manifest.setup) ? manifest.setup : []
+    let setupStatus = setupCommands.length > 0 ? "ok" : "skipped"
+    for (const command of setupCommands) {
       spinner.start("Running setup: " + pc.dim(command))
       try {
         await runShell(command, target)
@@ -373,10 +472,13 @@ export async function scaffold({ entry, dir, flags, interactive }) {
       } catch (err) {
         spinner.stop(pc.yellow("Setup failed. Run it yourself: " + command))
         warnings.push(command + ": " + firstLine(err))
+        setupStatus = "failed"
       }
     }
+    report.status("setup", setupStatus)
 
     let docker = false
+    let dockerStatus = "skipped"
     if (flags.docker && engine) {
       const label = engine === "mysql" ? "MySQL" : "Postgres"
       spinner.start("Starting " + label + " with docker compose")
@@ -384,13 +486,17 @@ export async function scaffold({ entry, dir, flags, interactive }) {
         await run("docker", ["compose", "up", "-d", "--wait"], { cwd: target, maxBuffer: 1024 * 1024 * 16 })
         spinner.stop(label + " is up on port " + pc.cyan(String(dbPort)))
         docker = true
+        dockerStatus = "ok"
       } catch (err) {
         spinner.stop(pc.yellow("docker compose failed. Start the database yourself."))
         warnings.push("docker compose: " + firstLine(err))
+        dockerStatus = "failed"
       }
     }
+    report.status("docker", dockerStatus)
 
     let git = false
+    let gitStatus = "skipped"
     if (flags.git) {
       try {
         await run("git", ["init", "-b", "main"], { cwd: target })
@@ -398,10 +504,13 @@ export async function scaffold({ entry, dir, flags, interactive }) {
         await run("git", ["add", "-A"], { cwd: target })
         await run("git", ["commit", "-m", "chore: scaffold from create-kode"], { cwd: target })
         git = true
+        gitStatus = "ok"
       } catch (err) {
         warnings.push("git: " + firstLine(err))
+        gitStatus = "failed"
       }
     }
+    report.status("git", gitStatus)
 
     return {
       target,
@@ -417,7 +526,12 @@ export async function scaffold({ entry, dir, flags, interactive }) {
       needsPostgres: engine === "postgres",
       warnings,
     }
+  } catch (err) {
+    if (!(err instanceof Cancelled)) {
+      report.error(err && err.errorCode ? err.errorCode : "unknown")
+    }
+    throw err
   } finally {
-    await fs.rm(staging, { recursive: true, force: true })
+    if (staging) await fs.rm(staging, { recursive: true, force: true })
   }
 }
