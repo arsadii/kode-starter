@@ -28,8 +28,6 @@ on:
 jobs:
   template:
     runs-on: ubuntu-latest
-    env:
-      KODE_TELEMETRY_DISABLED: "1"
     services:
       postgres:
         image: postgres:17-alpine
@@ -45,6 +43,7 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
+      KODE_TELEMETRY_DISABLED: "1"
       DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/ci
       PAYLOAD_SECRET: ci-payload-secret
       NEXT_TELEMETRY_DISABLED: "1"

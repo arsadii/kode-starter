@@ -277,16 +277,25 @@ export function buildPayload(input = {}) {
 }
 
 export async function defaultTelemetryTransport({ endpoint, body }) {
-  const response = await fetch(endpoint, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body,
-    redirect: "error",
-    signal: AbortSignal.timeout(1000),
-  })
+  // AbortSignal.timeout() uses an unref'd timer, so a hung fetch can drain the
+  // event loop before the signal fires and the promise never settles. Hold the
+  // loop open with a normal timer until the request finishes or times out.
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 1000)
   try {
-    await response.arrayBuffer()
-  } catch {}
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body,
+      redirect: "error",
+      signal: controller.signal,
+    })
+    try {
+      await response.arrayBuffer()
+    } catch {}
+  } finally {
+    clearTimeout(timer)
+  }
 }
 
 export async function sendPayload(payload, options = {}) {
