@@ -61,11 +61,11 @@ export default function DesignSystemPage() {
             your product.
           </p>
           <div className="flex flex-wrap items-center gap-3">
-            <Button render={<a href="#foundations" />}>
+            <Button nativeButton={false} render={<a href="#foundations" />}>
               Start with foundations
               <ArrowDown data-icon="inline-end" />
             </Button>
-            <Button variant="outline" render={<Link href="/" />}>
+            <Button variant="outline" nativeButton={false} render={<Link href="/" />}>
               Back to home
             </Button>
           </div>
@@ -130,7 +130,7 @@ export default function DesignSystemPage() {
             catalog should stay true to the product, not the other way around.
           </p>
         </div>
-        <Button variant="outline" render={<Link href="/dashboard" />}>
+        <Button variant="outline" nativeButton={false} render={<Link href="/dashboard" />}>
           See it in the dashboard
         </Button>
       </footer>

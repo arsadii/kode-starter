@@ -45,7 +45,10 @@ export default function FrontendLayout({ children }: { children: React.ReactNode
       className={`${GeistSans.variable} ${GeistMono.variable}`}
       suppressHydrationWarning
     >
-      <body className="min-h-dvh bg-background text-foreground antialiased">
+      <body
+        className="min-h-dvh bg-background text-foreground antialiased"
+        suppressHydrationWarning
+      >
         {isClerkConfigured ? (
           <ClerkProvider appearance={{ theme: shadcn }}>{content}</ClerkProvider>
         ) : (

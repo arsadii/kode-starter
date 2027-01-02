@@ -74,11 +74,11 @@ export function Actions() {
               </Button>
             </DemoRow>
             <DemoRow>
-              <Button render={<a href="#actions" />}>
+              <Button nativeButton={false} render={<a href="#actions" />}>
                 Link button
                 <ArrowRight data-icon="inline-end" />
               </Button>
-              <Button variant="outline" render={<a href="#actions" />}>
+              <Button variant="outline" nativeButton={false} render={<a href="#actions" />}>
                 Outline link
               </Button>
             </DemoRow>

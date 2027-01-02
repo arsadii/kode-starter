@@ -81,11 +81,16 @@ export default async function HomePage() {
             your time on the product instead of the plumbing.
           </p>
           <div className="flex flex-wrap items-center justify-center gap-3">
-            <Button size="lg" render={<Link href={primaryHref} />}>
+            <Button size="lg" nativeButton={false} render={<Link href={primaryHref} />}>
               {primaryLabel}
               <ArrowRight data-icon="inline-end" />
             </Button>
-            <Button size="lg" variant="outline" render={<Link href="/pricing" />}>
+            <Button
+              size="lg"
+              variant="outline"
+              nativeButton={false}
+              render={<Link href="/pricing" />}
+            >
               View pricing
             </Button>
           </div>
@@ -132,11 +137,16 @@ export default async function HomePage() {
             on purpose — replacing it is a feature, not a migration.
           </p>
           <div className="flex flex-wrap items-center justify-center gap-3">
-            <Button size="lg" render={<Link href={primaryHref} />}>
+            <Button size="lg" nativeButton={false} render={<Link href={primaryHref} />}>
               {primaryLabel}
               <ArrowRight data-icon="inline-end" />
             </Button>
-            <Button size="lg" variant="outline" render={<Link href="/design-system" />}>
+            <Button
+              size="lg"
+              variant="outline"
+              nativeButton={false}
+              render={<Link href="/design-system" />}
+            >
               Browse components
             </Button>
           </div>
