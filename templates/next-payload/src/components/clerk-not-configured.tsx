@@ -20,10 +20,13 @@ export function ClerkNotConfigured() {
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap gap-2">
-          <Button render={<a href="https://dashboard.clerk.com" target="_blank" rel="noreferrer" />}>
+          <Button
+            nativeButton={false}
+            render={<a href="https://dashboard.clerk.com" target="_blank" rel="noreferrer" />}
+          >
             Open Clerk dashboard
           </Button>
-          <Button variant="outline" render={<Link href="/dashboard" />}>
+          <Button variant="outline" nativeButton={false} render={<Link href="/dashboard" />}>
             Continue to the demo dashboard
           </Button>
         </CardContent>

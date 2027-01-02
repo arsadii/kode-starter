@@ -160,6 +160,7 @@ export function PricingContent() {
                 <Button
                   variant={plan.highlighted ? 'default' : 'outline'}
                   className="w-full"
+                  nativeButton={false}
                   render={<Link href="/sign-up" />}
                 >
                   {plan.cta}

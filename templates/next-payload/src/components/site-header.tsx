@@ -107,7 +107,7 @@ function ClerkDesktopActions() {
 
   return (
     <div className="hidden items-center gap-2 sm:flex">
-      <Button variant="ghost" render={<Link href="/dashboard" />}>
+      <Button variant="ghost" nativeButton={false} render={<Link href="/dashboard" />}>
         Dashboard
       </Button>
       <UserButton />
@@ -135,7 +135,7 @@ function ClerkMobileActions() {
 
   return (
     <div className="flex flex-col gap-2">
-      <Button variant="outline" render={<Link href="/dashboard" />}>
+      <Button variant="outline" nativeButton={false} render={<Link href="/dashboard" />}>
         Dashboard
       </Button>
       <div className="flex items-center justify-between rounded-lg border p-3">
