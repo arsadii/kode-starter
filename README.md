@@ -65,8 +65,8 @@ Databases are not started by default. Pass `--docker` to run the template databa
 
 | id | name | repo | ref |
 | --- | --- | --- | --- |
-| `next-payload` | Next.js + Payload + Clerk | `arsadii/kode-starter/templates/next-payload` | `next-payload-v0.1.4` |
-| `laravel-react` | Laravel + React | `arsadii/kode-starter/templates/laravel-react` | `laravel-react-v0.1.1` |
+| `next-payload` | Next.js + Payload + Clerk | `arsadii/kode-starter/templates/next-payload` | `next-payload-v0.1.5` |
+| `laravel-react` | Laravel + React | `arsadii/kode-starter/templates/laravel-react` | `laravel-react-v0.1.2` |
 
 The bundled templates live in this repository under `templates/next-payload` and `templates/laravel-react`. Run `pnpm create kode --list` to see the current registry.
 

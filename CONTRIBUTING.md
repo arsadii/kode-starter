@@ -58,7 +58,7 @@ That test needs a reachable MySQL server unless you add `--docker`.
 2. Add `starter.json` at the root of the template (contract below).
 3. Remove local-only files (`.env`, build outputs, `node_modules`) before committing.
 4. Commit and merge the template to `main`.
-5. Tag the release at the monorepo root with the template id, for example `next-payload-v0.1.4` or `laravel-react-v0.1.1`. The `<id>-vX.Y.Z` format keeps tags for different templates apart. Pin to tags, never to `main` — someone scaffolding in six months should get the tree you tested.
+5. Tag the release at the monorepo root with the template id, for example `next-payload-v0.1.5` or `laravel-react-v0.1.2`. The `<id>-vX.Y.Z` format keeps tags for different templates apart. Pin to tags, never to `main` — someone scaffolding in six months should get the tree you tested.
 6. Add a row to `templates.json`.
 7. Bump the package version and publish a patch. No CLI code changes.
 
@@ -78,7 +78,7 @@ Fetch without tags to avoid tag collisions. Change `starter.json` references fro
   "id": "next-payload",
   "name": "Next.js + Payload + Clerk",
   "repo": "arsadii/kode-starter/templates/next-payload",
-  "ref": "next-payload-v0.1.4"
+  "ref": "next-payload-v0.1.5"
 }
 ```
 
@@ -196,6 +196,6 @@ npm publish --access public
 cd /tmp && rm -rf smoke && pnpm create kode smoke --yes
 ```
 
-Release prerequisites: push the pinned tags `next-payload-v0.1.4` and `laravel-react-v0.1.1` at the monorepo root before remote scaffolding uses the registry refs. Until then, verify with `--from templates/next-payload` or `--from templates/laravel-react`.
+Release prerequisites: push the pinned tags `next-payload-v0.1.5` and `laravel-react-v0.1.2` at the monorepo root before remote scaffolding uses the registry refs. Until then, verify with `--from templates/next-payload` or `--from templates/laravel-react`.
 
 Test from the tarball, not the checkout. A missing `files` entry (`templates.json`, `src/`) only shows up there. Keep `CONTRIBUTING.md`, `README.md` and `LICENSE` in `files` so the package is self-describing. Check that `npm pack --dry-run` does not include `templates/`.
