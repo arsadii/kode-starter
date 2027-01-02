@@ -80,12 +80,12 @@ test("registry includes the laravel template after next-payload", () => {
   const templates = loadRegistry()
   assert.equal(templates[0].id, "next-payload")
   assert.equal(templates[0].repo, "arsadii/kode-starter/templates/next-payload")
-  assert.equal(templates[0].ref, "next-payload-v0.1.4")
+  assert.equal(templates[0].ref, "next-payload-v0.1.5")
   const laravel = templates.find((template) => template.id === "laravel-react")
   assert.ok(laravel)
   assert.equal(laravel.name, "Laravel + React")
   assert.equal(laravel.repo, "arsadii/kode-starter/templates/laravel-react")
-  assert.equal(laravel.ref, "laravel-react-v0.1.1")
+  assert.equal(laravel.ref, "laravel-react-v0.1.2")
 })
 
 test("npm-mangled template argument is recovered from positionals", () => {
