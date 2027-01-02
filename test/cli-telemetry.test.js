@@ -170,7 +170,7 @@ test("invalid target, invalid arguments, and a non-empty target set the right st
     assert.equal(notEmpty.status, 1)
     assert.equal(notEmpty.payloads[0].errorCode, "target_not_empty")
     assert.equal(notEmpty.payloads[0].template, "next-payload")
-    assert.equal(notEmpty.payloads[0].templateRef, "next-payload-v0.1.4")
+    assert.equal(notEmpty.payloads[0].templateRef, "next-payload-v0.1.5")
     assert.equal(JSON.stringify(notEmpty.payloads[0]).includes("taken"), false)
   })
 })
