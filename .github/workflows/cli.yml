@@ -24,6 +24,8 @@ on:
 jobs:
   cli:
     runs-on: ubuntu-latest
+    env:
+      KODE_TELEMETRY_DISABLED: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4

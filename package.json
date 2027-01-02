@@ -1,6 +1,6 @@
 {
   "name": "create-kode",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "description": "Scaffold a Kode starter in one command — templates, prompts, and sane defaults.",
   "type": "module",
   "bin": {
@@ -19,8 +19,8 @@
   },
   "scripts": {
     "dev": "node bin/create-kode.js",
-    "test": "node --test test/*.test.js",
-    "check": "node --check bin/create-kode.js && node --check src/index.js && node --check src/scaffold.js && node --check src/lib.js && node --check src/args.js"
+    "test": "node --test --import ./test/setup-env.js test/*.test.js",
+    "check": "node --check bin/create-kode.js && node --check src/index.js && node --check src/scaffold.js && node --check src/lib.js && node --check src/args.js && node --check src/telemetry.js"
   },
   "keywords": [
     "create",

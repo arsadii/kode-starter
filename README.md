@@ -134,6 +134,7 @@ The analytics choice defaults to PostHog and asks for its project token; choose 
 | `--docker` | off | Start the template database with `docker compose up` — MySQL (3306) for `laravel-react`, Postgres (5432) for `next-payload`, each on a free port |
 | `--no-docker` | | Accepted for backward compatibility; does nothing |
 | `--no-git` | git on | Skip `git init` and the first commit |
+| `--no-telemetry` | telemetry on | Disable anonymous telemetry for this run (also `--telemetry=false`) |
 | `-l, --list` | | List available templates and their pinned refs |
 
 The template is fetched and prepared in a temporary directory first. If the fetch or any template check fails, the existing target stays untouched. `--force` refuses to replace the current directory or one of its parents, even if that directory is not empty.
@@ -221,6 +222,97 @@ composer run dev
 | `/settings/profile`, `/settings/security`, `/settings/appearance` | Account settings |
 
 With `--docker`, MySQL runs in Docker on a free port the CLI picked, and `.env` and `docker-compose.yml` match it. Without `--docker`, no container is started; start your own MySQL server (default `127.0.0.1:3306`, user `root`, empty password) or update `DB_*` in `.env`. If MySQL is not reachable, start it or edit `.env` before running migrations.
+
+## Telemetry
+
+`create-kode` sends one anonymous `create_run` event per run, at the end of the run. Telemetry never changes the CLI output, its warnings, or its exit code. A process that is killed is not recorded.
+
+### What is sent
+
+Every event has exactly these 20 fields:
+
+| Field | Meaning |
+| --- | --- |
+| `schema` | Event schema version, `1` |
+| `anonymousId` | Random UUID v4 stored in the local config file |
+| `outcome` | `success`, `failed`, or `cancelled` |
+| `step` | Active step: `target`, `fetch`, `manifest`, `choices`, `env`, or `write` |
+| `errorCode` | Fixed error enum on `failed`, otherwise `null` |
+| `template` | Template ID from `templates.json`, or `custom` |
+| `templateRef` | Template ref from `templates.json`, or `custom` when `--ref` is used or the template is unknown |
+| `choices` | Up to 8 key/value pairs from the template's `choices` options (for example `analytics: posthog`) |
+| `install` | `ok`, `failed`, or `skipped` |
+| `setup` | `ok`, `failed`, or `skipped` |
+| `docker` | `ok`, `failed`, or `skipped` |
+| `git` | `ok`, `failed`, or `skipped` |
+| `durationMs` | Whole run time from start, including time spent in prompts |
+| `cliVersion` | Version of `create-kode` |
+| `node` | Node.js major version |
+| `os` | `process.platform` value, for example `darwin`, `linux`, or `win32` |
+| `arch` | `process.arch` value, for example `arm64` or `x64` |
+| `pm` | Package manager that started the CLI: `pnpm`, `npm`, `yarn`, `bun`, or `unknown` |
+| `interactive` | `true` when prompts are on (`!flags.yes && stdout.isTTY`) |
+| `ci` | `true` when `CI` is set and is not empty, `0`, or `false` |
+
+`pm` is the package manager of the caller, read from `npm_config_user_agent` at the start of the run. `unknown` is used when that variable is missing.
+
+`install`, `setup`, `docker`, and `git` are `skipped` when the step was not requested, does not apply, or was not reached. A step is `failed` when any of its commands failed, even if a later command succeeded. A failed install, setup, docker, or git step is only a warning; the run still ends with `outcome: success`.
+
+What is **never** sent: project or directory names, filesystem paths, user names, environment values or secrets, raw error messages, stack traces, raw `--ref` values, raw CLI arguments, HTTP headers, IP addresses, User-Agent, or URLs.
+
+### Opt out
+
+Telemetry is off when any of these is true (highest priority first):
+
+1. `--no-telemetry` or `--telemetry=false` flag.
+2. `DO_NOT_TRACK=1`.
+3. `KODE_TELEMETRY_DISABLED=1`.
+4. `enabled: false` in the config file.
+5. `--from` is used. With `--from`, telemetry is not initialized at all: no notice, no config read or write, no request.
+
+When a flag, environment variable, or `--from` turns telemetry off, the config file is not read or written.
+
+```bash
+pnpm create kode my-app --no-telemetry
+DO_NOT_TRACK=1 pnpm create kode my-app
+create-kode telemetry disable
+```
+
+### Config, anonymous ID, notice, and debug
+
+The config file lives at `$XDG_CONFIG_HOME/create-kode/config.json` when `XDG_CONFIG_HOME` is an absolute path, at `%APPDATA%\create-kode\config.json` on Windows, and otherwise at `~/.config/create-kode/config.json`:
+
+```json
+{ "schema": 1, "anonymousId": "<uuid>", "enabled": true, "noticeShown": true }
+```
+
+The `anonymousId` is random and reused across runs. The config file holds no project data or secrets. A corrupt or unreadable config disables telemetry (fail closed). If the config cannot be written, the notice still shows, but no event is sent.
+
+The first active run prints a one-time notice to stderr (one line in non-interactive runs, a short block in interactive runs). The notice tells you how to opt out and links to this section.
+
+Set `KODE_TELEMETRY_DEBUG=1` to print the exact payload as one line of JSON to stderr instead of sending a request. Debug mode does not send anything; an opt-out still wins over debug mode.
+
+### `telemetry` subcommand
+
+```bash
+create-kode telemetry status
+create-kode telemetry enable
+create-kode telemetry disable
+```
+
+`status` prints the effective status and its source, including a corrupt config or an environment opt-out. `enable` and `disable` write the config file and exit with code 1 when the write fails. Subcommands do not send telemetry.
+
+Only the exact patterns `telemetry status`, `telemetry enable`, and `telemetry disable` are subcommands. `create-kode telemetry` and `create-kode telemetry --template ...` still scaffold into the `./telemetry` directory.
+
+### Data, retention, and limits
+
+- Events go to a Cloudflare Worker at `https://t.kode.arsadi.my.id/v1/events`, which stores them in Cloudflare D1. Cloudflare is the data processor.
+- Raw events are kept for 12 months. A daily job rolls completed UTC days into aggregate tables (`daily_counts`, `daily_choices`, `daily_active`) and then deletes raw events older than 12 months. Aggregates hold no anonymous IDs.
+- Cloudflare processes IP addresses at its edge and WAF for network protection and rate limiting. The Worker does not store IP addresses, headers, or User-Agent in D1 and does not log request metadata. Rate limiting uses a Cloudflare WAF rule on `/v1/events`.
+- Events are one-shot: there is no retry, no offline queue, and failed sends are dropped silently. A hanging endpoint adds at most about 1 second of wait time (the transport timeout) and never changes the exit code.
+- Counts (for example successful runs per week) are estimates of CLI runs, not a count of unique people. Runs that are killed are not counted, and opted-out runs are not counted.
+
+See [telemetry-server/README.md](./telemetry-server/README.md) for the Worker, schema, and Cloudflare setup.
 
 ## Troubleshooting
 
